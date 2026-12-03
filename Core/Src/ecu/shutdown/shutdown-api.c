@@ -54,18 +54,18 @@ float shutdown_api_get_voltage(enum ShutdownName name) {
 }
 
 enum ShutdownReturnCode shutdown_api_periodically_send_voltages(uint32_t tick_ms) {
-    if (tick_ms - shutdown_handler.last_tick_ms_can_send >= can_primary_cycle_time_shutdownstate) {
+    if (tick_ms - shutdown_handler.last_tick_ms_can_send >= can_primary_cycle_time_shutdownecu) {
         shutdown_handler.last_tick_ms_can_send = tick_ms;
 
-        union CanPrimaryMessages message;
-        message.shutdownstate = (struct CanPrimaryShutdownstate){
-            .voltagein = shutdown_handler.voltages[SHUTDOWN_NAME_BEFORE_ECU],
-            .voltageout = shutdown_handler.voltages[SHUTDOWN_NAME_AFTER_ECU],
+        union CanPrimaryMessage message;
+        message.shutdownecu = (struct CanPrimaryShutdownecu){
+            .voltage_in = shutdown_handler.voltages[SHUTDOWN_NAME_BEFORE_ECU],
+            .voltage_out = shutdown_handler.voltages[SHUTDOWN_NAME_AFTER_ECU],
         };
         struct CanCommunicationFrame frame;
-        if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_SHUTDOWNSTATE, &message, frame.data) != -1) {
-            frame.id = CAN_PRIMARY_MESSAGE_FRAME_ID_SHUTDOWNSTATE;
-            frame.length = can_primary_byte_size_shutdownstate;
+        if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_SHUTDOWNECU, &message, frame.data) != -1) {
+            frame.id = CAN_PRIMARY_MESSAGE_FRAME_ID_SHUTDOWNECU;
+            frame.length = can_primary_byte_size_shutdownecu;
             EAGLETRT_API_UNUSED(can_communication_api_add_to_tx(CAN_COMMUNICATION_NETWORK_PRIMARY, &frame));
         }
     }

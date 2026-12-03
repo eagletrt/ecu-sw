@@ -64,8 +64,8 @@ const char *state_names[STATE_COUNT] = {
     "as_emergency_wait_ts_discharge",
 };
 
-EAGLETRT_STATIC void prv_periodically_send(enum CanPrimaryEcufsmVehiclestatus vehicle_status, enum CanPrimaryEcufsmKrakenstatus kraken_status, uint32_t tick) {
-    identity_api_periodically_send_state(vehicle_status, kraken_status, tick);
+EAGLETRT_STATIC void prv_periodically_send(enum CanPrimaryAsStatus as_status, enum CanPrimaryKrakenStatus kraken_status, uint32_t tick) {
+    identity_api_periodically_send_state(as_status, kraken_status, tick);
     identity_api_periodically_send_version(tick);
     identity_api_periodically_send_libcan_version(tick);
     temperatures_api_periodically_send_temperatures(tick);
@@ -97,107 +97,107 @@ EAGLETRT_STATIC void prv_step_inverters(void) {
     }
 }
 
-EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum StateId state, enum CanPrimaryEcufsmVehiclestatus *vehicle_status, enum CanPrimaryEcufsmKrakenstatus *kraken_status) {
+EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum StateId state, enum CanPrimaryAsStatus *as_status, enum CanPrimaryKrakenStatus *kraken_status) {
     switch (state) {
         case STATE_INIT:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_INIT;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_INIT;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_INIT;
             break;
         case STATE_FATAL:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_ERROR;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_FATAL;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_FATAL;
             break;
         case STATE_IDLE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_IDLE;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_IDLE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_IDLE;
             break;
         case STATE_FLASH:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_IDLE; // idle as by rules, no flash is mentioned
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_FLASH;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF; // idle as by rules, no flash is mentioned
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_FLASH;
             break;
         case STATE_PAUSE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_IDLE; // idle as by rules, no pause is mentioned
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_PAUSE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF; // idle as by rules, no pause is mentioned
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_PAUSE;
             break;
         case STATE_MANUAL_WAIT_TS_PRECHARGE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_PRECHARGE;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_MANUAL_WAIT_TS_PRECHARGE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_TS_PRECHARGE;
             break;
         case STATE_AS_OFF:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_ASOFF;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_OFF;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF;
             break;
         case STATE_WAIT_DRIVER:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_TSON;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_WAIT_DRIVER;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_WAIT_DRIVER;
             break;
         case STATE_MANUAL_WAIT_TS_DISCHARGE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_DISCHARGE;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_MANUAL_WAIT_TS_DISCHARGE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_TS_DISCHARGE;
             break;
         case STATE_MANUAL_WAIT_INV_ENABLE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_TSON;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_MANUAL_WAIT_INV_ENABLE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_INV_ENABLE;
             break;
         case STATE_DRIVING:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_TSON;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_DRIVING;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_DRIVING;
             break;
         case STATE_MANUAL_WAIT_INV_DISABLE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_TSON;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_MANUAL_WAIT_INV_DISABLE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_INV_DISABLE;
             break;
         case STATE_AS_OFF_WAIT_TS_PRECHARGE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_PRECHARGE;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_OFF_WAIT_TS_PRECHARGE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF_WAIT_TS_PRECHARGE;
             break;
         case STATE_AS_READY:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_READY;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_READY;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY;
             break;
         case STATE_AS_READY_WAIT_INV_ENABLE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_R2D;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_READY_WAIT_INV_ENABLE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY_WAIT_INV_ENABLE;
             break;
         case STATE_AS_EMERGENCY:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_EMERGENCY;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_EMERGENCY;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY;
             break;
         case STATE_AS_R2D:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_R2D;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_R2D;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_R2D;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_R2D;
             break;
         case STATE_AS_DRIVING:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_DRIVING;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_DRIVING;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_DRIVING;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_DRIVING;
             break;
         case STATE_AS_FINISHED:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_FINISHED;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_FINISHED;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED;
             break;
         case STATE_AS_OFF_WAIT_TS_DISCHARGE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_DISCHARGE;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_OFF_WAIT_TS_DISCHARGE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF_WAIT_TS_DISCHARGE;
             break;
         case STATE_AS_READY_WAIT_INV_DISABLE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_R2D;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_READY_WAIT_INV_DISABLE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY_WAIT_INV_DISABLE;
             break;
         case STATE_AS_FINISHED_WAIT_INV_DISABLE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_FINISHED;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_FINISHED_WAIT_INV_DISABLE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED_WAIT_INV_DISABLE;
             break;
         case STATE_AS_FINISHED_WAIT_TS_DISCHARGE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_FINISHED;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_FINISHED_WAIT_TS_DISCHARGE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED_WAIT_TS_DISCHARGE;
             break;
         case STATE_AS_EMERGENCY_WAIT_INV_DISABLE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_EMERGENCY;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_EMERGENCY_WAIT_INV_DISABLE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY_WAIT_INV_DISABLE;
             break;
         case STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE:
-            *vehicle_status = CAN_PRIMARY_ECUFSM_VEHICLESTATUS_AS_EMERGENCY;
-            *kraken_status = CAN_PRIMARY_ECUFSM_KRAKENSTATUS_AS_EMERGENCY_WAIT_TS_DISCHARGE;
+            *as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
+            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY_WAIT_TS_DISCHARGE;
             break;
         default:
             logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Unknown state %d", state);
@@ -207,15 +207,15 @@ EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum StateId state, enum CanPrim
 
 EAGLETRT_STATIC void prv_log_and_periodical_can(enum StateId state, uint32_t tick) {
     EAGLETRT_STATIC enum StateId last_logged = STATE_COUNT; // sentinel: nothing logged yet
-    enum CanPrimaryEcufsmVehiclestatus vehicle_status;
-    enum CanPrimaryEcufsmKrakenstatus kraken_status;
-    prv_fsm_state_to_can_state(state, &vehicle_status, &kraken_status);
+    enum CanPrimaryAsStatus as_status;
+    enum CanPrimaryKrakenStatus kraken_status;
+    prv_fsm_state_to_can_state(state, &as_status, &kraken_status);
     if (state != last_logged) {
-        identity_api_send_state(vehicle_status, kraken_status);
+        identity_api_send_state(as_status, kraken_status);
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: entered %s state", state_names[state]);
         last_logged = state;
     }
-    prv_periodically_send(vehicle_status, kraken_status, tick);
+    prv_periodically_send(as_status, kraken_status, tick);
 }
 
 /*!
@@ -387,7 +387,7 @@ void routine_manual_wait_ts_precharge(void *data) {
         enter_tick = fsm_data.tick;
     }
 
-    enum CanPrimaryTsacstatusMainboardstatus tsac_status = tsac_api_get_tsac_status();
+    enum CanPrimaryTsacMainboardStatus tsac_status = tsac_api_get_tsac_status();
 
     // Logic is:
     // 1. If the TSAC status times out, log an error and transition to the TS DISCHARGE state.
@@ -404,26 +404,26 @@ void routine_manual_wait_ts_precharge(void *data) {
     } else if (shutdown_api_get_state(SHUTDOWN_NAME_AFTER_ECU) != SHUTDOWN_STATE_CLOSED) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. Shutdown is open!");
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
-    } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_TS_ON && tsac_api_get_voltage_higher_than_60v()) {
+    } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON && tsac_api_get_voltage_higher_than_60v()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: Precharge completed. Moving to WAIT_DRIVER.");
         fsm_api_transition_to(&fsm_handler, STATE_WAIT_DRIVER);
-    } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_ERROR) {
+    } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_FATAL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge failed. TSAC reported error!");
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (fsm_data.tick - enter_tick > precharge_timeout_ms) {
         // The precharge did not happen within the timeout: give up and unwind.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge outside timeout.");
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
-    } else if (tsac_status == CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_AIRN_CHECK ||
-               tsac_status == CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_PRECHARGE ||
-               tsac_status == CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_AIRP_CHECK) {
+    } else if (tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_AIRN_CHECK ||
+               tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_PRECHARGE_CHECK ||
+               tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_AIRP_CHECK) {
         if (!precharge_started) {
             logger_api_log(LOGGER_LEVEL_INFO, "FSM: TSAC precharge started.");
             precharge_started = true;
         }
     } else if (precharge_started &&
-               (tsac_status == CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_IDLE ||
-                tsac_status == CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_INIT)) {
+               (tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_IDLE ||
+                tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_INIT)) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge stopped by TSAC. Aborting.");
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
     }
@@ -492,7 +492,7 @@ void routine_wait_driver(void *data) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
-    } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_TS_ON) {
+    } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (button_active && !pedals_api_is_brake_pressed()) {
@@ -600,7 +600,7 @@ void routine_manual_wait_inv_enable(void *data) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
-    } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_TS_ON) {
+    } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (inverters_api_is_timeout()) {
@@ -644,6 +644,7 @@ void routine_manual_wait_inv_enable(void *data) {
     }
 
     tsac_api_periodically_require_tsac_status();
+
     prv_drain_can_tx_buffers();
 }
 
@@ -689,7 +690,7 @@ void routine_driving(void *data) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
-    } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSACSTATUS_MAINBOARDSTATUS_TS_ON) {
+    } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
         fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (pedals_api_is_timeout()) {
@@ -708,6 +709,7 @@ void routine_driving(void *data) {
     }
 
     tsac_api_periodically_require_tsac_status();
+
     prv_drain_can_tx_buffers();
 }
 
@@ -749,6 +751,7 @@ void routine_manual_wait_inv_disable(void *data) {
     }
 
     tsac_api_periodically_require_tsac_status();
+
     prv_drain_can_tx_buffers();
 }
 
@@ -877,7 +880,7 @@ void routine_as_emergency_wait_ts_discharge(void *data) {
 void start_ts_precharge(void *data) {
     EAGLETRT_API_UNUSED(data);
 
-    tsac_api_set_ts_state_to_require(true);
+    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_ON);
 }
 
 /*!
@@ -888,7 +891,7 @@ void start_ts_precharge(void *data) {
 void start_ts_discharge(void *data) {
     EAGLETRT_API_UNUSED(data);
 
-    tsac_api_set_ts_state_to_require(false);
+    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_OFF);
 }
 
 /*!
@@ -984,7 +987,7 @@ struct Transition pause_transitions[] = {
 struct Transition manual_wait_ts_precharge_transitions[] = {
     { .to = STATE_MANUAL_WAIT_TS_PRECHARGE, .function = NULL },
     { .to = STATE_WAIT_DRIVER, .function = NULL },
-    { .to = STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge }
+    { .to = STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
 };
 
 /*!

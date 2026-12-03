@@ -22,7 +22,7 @@ enum IdentityReturnCode identity_api_init(void);
  * \retval IDENTITY_RC_OK if the identity information was sent successfully.
  * \retval IDENTITY_RC_ERROR if there was an error sending the identity information.
  */
-enum IdentityReturnCode identity_api_send_state(enum CanPrimaryEcufsmVehiclestatus vehicle_status, enum CanPrimaryEcufsmKrakenstatus kraken_status);
+enum IdentityReturnCode identity_api_send_state(enum CanPrimaryAsStatus as_status, enum CanPrimaryKrakenStatus kraken_status);
 
 /*!
  * \brief Periodically send state identity informations.
@@ -34,7 +34,7 @@ enum IdentityReturnCode identity_api_send_state(enum CanPrimaryEcufsmVehiclestat
  * \retval IDENTITY_RC_OK if the identity information was sent successfully.
  * \retval IDENTITY_RC_ERROR if there was an error sending the identity information.
  */
-enum IdentityReturnCode identity_api_periodically_send_state(enum CanPrimaryEcufsmVehiclestatus vehicle_status, enum CanPrimaryEcufsmKrakenstatus kraken_status, uint32_t tick_ms);
+enum IdentityReturnCode identity_api_periodically_send_state(enum CanPrimaryAsStatus as_status, enum CanPrimaryKrakenStatus kraken_status, uint32_t tick_ms);
 
 /*!
  * \brief Periodically send version identity informations.
