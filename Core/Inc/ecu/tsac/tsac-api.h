@@ -41,14 +41,14 @@ bool tsac_api_get_voltage_higher_than_60v(void);
  * \retval TSAC_RC_OK on success.
  * \retval TSAC_RC_ERROR if an error occurs while setting the flag.
  */
-enum TsacReturnCode tsac_api_set_ts_state_to_require(bool state);
+enum TsacReturnCode tsac_api_set_ts_state_to_require(enum CanPrimaryBmsSetStatus state);
 
 /*!
  * \brief Gets the current state of the internal flag indicating whether the tractive system should be required to be enabled.
  *
  * \return True if the tractive system is required to be enabled, false otherwise.
  */
-bool tsac_api_get_ts_state_to_require(void);
+enum CanPrimaryBmsSetStatus tsac_api_get_ts_state_to_require(void);
 
 /*!
  * \brief Sets the current status of the TSAC mainboard.
@@ -58,14 +58,14 @@ bool tsac_api_get_ts_state_to_require(void);
  * \retval TSAC_RC_OK on success.
  * \retval TSAC_RC_ERROR if an error occurs while setting the status.
  */
-enum TsacReturnCode tsac_api_set_tsac_status(enum CanPrimaryTsacstatusMainboardstatus status);
+enum TsacReturnCode tsac_api_set_tsac_status(enum CanPrimaryTsacMainboardStatus status);
 
 /*!
  * \brief Gets the current status of the TSAC mainboard.
  *
  * \return The current status of the TSAC mainboard as reported by the TSAC.
  */
-enum CanPrimaryTsacstatusMainboardstatus tsac_api_get_tsac_status(void);
+enum CanPrimaryTsacMainboardStatus tsac_api_get_tsac_status(void);
 
 /*!
  * \brief Periodically checks and updates the TSAC status based on the specified tick interval.

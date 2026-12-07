@@ -19,11 +19,12 @@ enum IdentityReturnCode identity_api_init(void) {
     return IDENTITY_RC_OK;
 }
 
-enum IdentityReturnCode identity_api_send_state(enum CanPrimaryEcufsmVehiclestatus vehicle_status, enum CanPrimaryEcufsmKrakenstatus kraken_status) {
-    union CanPrimaryMessages message;
+enum IdentityReturnCode identity_api_send_state(enum CanPrimaryAsStatus as_status, enum CanPrimaryKrakenStatus kraken_status) {
+    union CanPrimaryMessage message;
     message.ecufsm = (struct CanPrimaryEcufsm){
-        .vehiclestatus = vehicle_status,
-        .krakenstatus = kraken_status,
+        .as_status = as_status,
+        .kraken_status = kraken_status,
+        .mission = CAN_PRIMARY_AS_MISSIONS_MANUAL,
     };
     struct CanCommunicationFrame frame;
     if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM, &message, frame.data) != -1) {
@@ -34,14 +35,15 @@ enum IdentityReturnCode identity_api_send_state(enum CanPrimaryEcufsmVehiclestat
     return IDENTITY_RC_OK;
 }
 
-enum IdentityReturnCode identity_api_periodically_send_state(enum CanPrimaryEcufsmVehiclestatus vehicle_status, enum CanPrimaryEcufsmKrakenstatus kraken_status, uint32_t tick_ms) {
+enum IdentityReturnCode identity_api_periodically_send_state(enum CanPrimaryAsStatus as_status, enum CanPrimaryKrakenStatus kraken_status, uint32_t tick_ms) {
     if (tick_ms - identity_handler.last_tick_ms_status >= can_primary_cycle_time_ecufsm) {
         identity_handler.last_tick_ms_status = tick_ms;
 
-        union CanPrimaryMessages message;
+        union CanPrimaryMessage message;
         message.ecufsm = (struct CanPrimaryEcufsm){
-            .vehiclestatus = vehicle_status,
-            .krakenstatus = kraken_status,
+            .as_status = as_status,
+            .kraken_status = kraken_status,
+            .mission = CAN_PRIMARY_AS_MISSIONS_MANUAL,
         };
         struct CanCommunicationFrame frame;
         if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM, &message, frame.data) != -1) {
@@ -58,7 +60,7 @@ enum IdentityReturnCode identity_api_periodically_send_version(uint32_t tick_ms)
         identity_handler.last_tick_ms_version = tick_ms;
 
         // version
-        union CanPrimaryMessages message;
+        union CanPrimaryMessage message;
         message.ecuversion = (struct CanPrimaryEcuversion){
             .major = IDENTITY_VERSION_MAJOR,
             .minor = IDENTITY_VERSION_MINOR,
@@ -72,8 +74,8 @@ enum IdentityReturnCode identity_api_periodically_send_version(uint32_t tick_ms)
         }
 
         message.ecuversioninfo = (struct CanPrimaryEcuversioninfo){
-            .buildtime = identity_handler.build_time,
-            .commithash = IDENTITY_VERSION_INFO_COMMIT_HASH,
+            .build_time = identity_handler.build_time,
+            .commit_hash = IDENTITY_VERSION_INFO_COMMIT_HASH,
             .dirty = IDENTITY_VERSION_DIRTY,
         };
         if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUVERSIONINFO, &message, frame.data) != -1) {
@@ -90,7 +92,7 @@ enum IdentityReturnCode identity_api_periodically_send_libcan_version(uint32_t t
         identity_handler.last_tick_ms_libcan_version = tick_ms;
 
         // libcan version
-        union CanPrimaryMessages message;
+        union CanPrimaryMessage message;
         message.eculibcanversion = (struct CanPrimaryEculibcanversion){
             .major = can_version_major,
             .minor = can_version_minor,
@@ -104,9 +106,9 @@ enum IdentityReturnCode identity_api_periodically_send_libcan_version(uint32_t t
         }
 
         message.eculibcanversioninfo = (struct CanPrimaryEculibcanversioninfo){
-            .commithash = 0,
-            .dirty = 0,
-            .generationtime = can_generation_time,
+            .commit_hash = 0,
+            .dirty = false,
+            .generation_time = can_generation_time,
         };
         if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_ECULIBCANVERSIONINFO, &message, frame.data) != -1) {
             frame.id = CAN_PRIMARY_MESSAGE_FRAME_ID_ECULIBCANVERSIONINFO;

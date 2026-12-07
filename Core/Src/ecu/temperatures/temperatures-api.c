@@ -23,18 +23,19 @@ enum TemperaturesReturnCode temperatures_api_update(enum TemperaturesName temper
 }
 
 EAGLETRT_STATIC enum TemperaturesReturnCode prv_temperatures_api_send_motor_temperatures(void) {
-    union CanPrimaryMessages message;
+    union CanPrimaryMessage message;
     message.motortemperature = (struct CanPrimaryMotortemperature){
-        .temperaturefl = temperatures_handler.temperatures[TEMPERATURES_NAME_MOTOR1],
-        .temperaturefr = temperatures_handler.temperatures[TEMPERATURES_NAME_MOTOR2],
-        .temperaturerl = temperatures_handler.temperatures[TEMPERATURES_NAME_MOTOR3],
-        .temperaturerr = temperatures_handler.temperatures[TEMPERATURES_NAME_MOTOR4]
+        .temperature_fl = temperatures_handler.temperatures[TEMPERATURES_NAME_MOTOR1],
+        .temperature_fr = temperatures_handler.temperatures[TEMPERATURES_NAME_MOTOR2],
+        .temperature_rl = temperatures_handler.temperatures[TEMPERATURES_NAME_MOTOR3],
+        .temperature_rr = temperatures_handler.temperatures[TEMPERATURES_NAME_MOTOR4],
     };
 
     struct CanCommunicationFrame frame = {
         .id = CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORTEMPERATURE,
         .length = can_primary_byte_size_motortemperature,
     };
+
     if (can_primary_api_serialize_from_id(frame.id, &message, frame.data) < 0) {
         return TEMPERATURES_RC_ERROR;
     }
@@ -47,18 +48,19 @@ EAGLETRT_STATIC enum TemperaturesReturnCode prv_temperatures_api_send_motor_temp
 }
 
 EAGLETRT_STATIC enum TemperaturesReturnCode prv_temperatures_api_send_inverter_temperatures(void) {
-    union CanPrimaryMessages message;
+    union CanPrimaryMessage message;
     message.invertertemperature = (struct CanPrimaryInvertertemperature){
-        .temperaturefl = temperatures_handler.temperatures[TEMPERATURES_NAME_INVERTER1],
-        .temperaturefr = temperatures_handler.temperatures[TEMPERATURES_NAME_INVERTER2],
-        .temperaturerl = temperatures_handler.temperatures[TEMPERATURES_NAME_INVERTER3],
-        .temperaturerr = temperatures_handler.temperatures[TEMPERATURES_NAME_INVERTER4]
+        .temperature_fl = temperatures_handler.temperatures[TEMPERATURES_NAME_INVERTER1],
+        .temperature_fr = temperatures_handler.temperatures[TEMPERATURES_NAME_INVERTER2],
+        .temperature_rl = temperatures_handler.temperatures[TEMPERATURES_NAME_INVERTER3],
+        .temperature_rr = temperatures_handler.temperatures[TEMPERATURES_NAME_INVERTER4],
     };
 
     struct CanCommunicationFrame frame = {
         .id = CAN_PRIMARY_MESSAGE_FRAME_ID_INVERTERTEMPERATURE,
         .length = can_primary_byte_size_invertertemperature,
     };
+
     if (can_primary_api_serialize_from_id(frame.id, &message, frame.data) < 0) {
         return TEMPERATURES_RC_ERROR;
     }

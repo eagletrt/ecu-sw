@@ -26,33 +26,33 @@ enum CanCommunicationReturnCode can_communication_router_api_receive_primary(str
         return CAN_COMMUNICATION_RC_INVALID_NETWORK;
     }
 
-    union CanPrimaryMessages message = { 0 };
+    union CanPrimaryMessage message = { 0 };
     if (can_primary_api_deserialize_from_id(frame->id, frame->data, &message) != 0) {
         return CAN_COMMUNICATION_RC_ERROR;
     }
 
     switch (frame->id) {
         case CAN_PRIMARY_MESSAGE_FRAME_ID_STEERINGWHEELBUTTONSTATUS: {
-            vehicle_api_set_ts_on_button_pressed(message.steeringwheelbuttonstatus.tson != 0);
-            vehicle_api_set_ptt(message.steeringwheelbuttonstatus.ptt != 0);
+            vehicle_api_set_ts_on_button_pressed(message.steeringwheelbuttonstatus.tson);
+            vehicle_api_set_ptt(message.steeringwheelbuttonstatus.ptt);
             break;
         }
 
         case CAN_PRIMARY_MESSAGE_FRAME_ID_TSACSTATUS: {
-            tsac_api_set_tsac_status(message.tsacstatus.mainboardstatus);
+            tsac_api_set_tsac_status(message.tsacstatus.mainboard_status);
             break;
         }
 
         case CAN_PRIMARY_MESSAGE_FRAME_ID_TSACMAINBOARDFEEDBACK: {
-            bool is_high = (message.tsacmainboardfeedback.tslessthan60v == 0);
+            bool is_high = !message.tsacmainboardfeedback.ts_less_than_60v;
             tsac_api_set_voltage_higher_than_60v(is_high);
             break;
         }
 
         case CAN_PRIMARY_MESSAGE_FRAME_ID_PEDALSTHROTTLE: {
             float travel_pct = 0.0F;
-            if ((message.pedalsthrottle.plausibility == CAN_PRIMARY_PEDALSTHROTTLE_PLAUSIBILITY_OK) ||
-                (message.pedalsthrottle.plausibility == CAN_PRIMARY_PEDALSTHROTTLE_PLAUSIBILITY_IMPLAUSIBILITY_RECOVERABLE)) {
+            if ((message.pedalsthrottle.plausibility == CAN_PRIMARY_THROTTLE_PLAUSIBILITY_OK) ||
+                (message.pedalsthrottle.plausibility == CAN_PRIMARY_THROTTLE_PLAUSIBILITY_IMPLAUSIBILITY_RECOVERABLE)) {
                 travel_pct = message.pedalsthrottle.travel;
             }
             pedals_api_set_throttle(travel_pct);
@@ -70,7 +70,7 @@ enum CanCommunicationReturnCode can_communication_router_api_receive_primary(str
             */
 
             pedals_api_set_brake(travel_pct);
-            pedals_api_set_brake_pressure(message.pedalsbrake.pressurefl);
+            pedals_api_set_brake_pressure(message.pedalsbrake.pressure_fl);
             lights_api_set_light_state(LIGHTS_NAME_BRAKE, pedals_api_is_brake_pressed());
             break;
         }
@@ -86,11 +86,11 @@ enum CanCommunicationReturnCode can_communication_router_api_receive_primary(str
             // The edge is detected against the previous status; the 1 s tone plays on
             // the ASSI buzzer and is serviced by the main-loop buzzer poll, which is
             // why a single request() here is enough.
-            EAGLETRT_STATIC uint8_t previous_status = CAN_PRIMARY_TELEMETRYFSM_STATUS_INIT;
+            EAGLETRT_STATIC uint8_t previous_status = CAN_PRIMARY_TELEMETRY_STATUS_INIT;
             uint8_t status = message.telemetryfsm.status;
 
-            bool was_logging = (previous_status == CAN_PRIMARY_TELEMETRYFSM_STATUS_RUN);
-            bool is_logging = (status == CAN_PRIMARY_TELEMETRYFSM_STATUS_RUN);
+            bool was_logging = (previous_status == CAN_PRIMARY_TELEMETRY_STATUS_RUN);
+            bool is_logging = (status == CAN_PRIMARY_TELEMETRY_STATUS_RUN);
             if (was_logging != is_logging) {
                 constexpr uint32_t telemetry_beep_ms = 1000;
                 constexpr uint32_t telemetry_beep_frequency_hz = 1000;

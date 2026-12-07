@@ -104,17 +104,17 @@ EAGLETRT_STATIC enum EphorusState prv_ephorus_get_state_from_raw(uint8_t raw) {
  * \param errors[out] Array of bools to fill with the wheel's faults.
  */
 EAGLETRT_STATIC void prv_ephorus_fill_inv1(const struct CanInvertersEphoruserror *general_error, bool errors[EPHORUS_WHEEL_FAULT_COUNT]) {
-    errors[EPHORUS_WHEEL_FAULT_CONTROL_ERROR] = (general_error->inverter1controlerror != 0);
-    errors[EPHORUS_WHEEL_FAULT_TIMEOUT_COMM] = (general_error->inverter1timeoutcomm != 0);
-    errors[EPHORUS_WHEEL_FAULT_DISABLE_UNDER_LOAD] = (general_error->inverter1disableunderload != 0);
-    errors[EPHORUS_WHEEL_FAULT_POSITION_SENSOR] = (general_error->inverter1positionsensor != 0);
-    errors[EPHORUS_WHEEL_FAULT_MOTOR_TEMPERATURE] = (general_error->inverter1motortemperature != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERTEMPERATURE] = (general_error->inverter1overtemperature != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERSPEED] = (general_error->inverter1overspeed != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERCURRENT] = (general_error->inverter1overcurrent != 0);
-    errors[EPHORUS_WHEEL_FAULT_SHORT_CIRCUIT] = (general_error->inverter1shortcircuit != 0);
-    errors[EPHORUS_WHEEL_FAULT_SUM_PHASE_CURRENTS] = (general_error->inverter1sumphasecurrents != 0);
-    errors[EPHORUS_WHEEL_FAULT_INTERNAL_FAULT] = (general_error->inverter1internalfault != 0);
+    errors[EPHORUS_WHEEL_FAULT_CONTROL_ERROR] = (general_error->inverter1_control_error != 0);
+    errors[EPHORUS_WHEEL_FAULT_TIMEOUT_COMM] = (general_error->inverter1_timeout_comm != 0);
+    errors[EPHORUS_WHEEL_FAULT_DISABLE_UNDER_LOAD] = (general_error->inverter1_disable_under_load != 0);
+    errors[EPHORUS_WHEEL_FAULT_POSITION_SENSOR] = (general_error->inverter1_position_sensor != 0);
+    errors[EPHORUS_WHEEL_FAULT_MOTOR_TEMPERATURE] = (general_error->inverter1_motortemperature != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERTEMPERATURE] = (general_error->inverter1_overtemperature != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERSPEED] = (general_error->inverter1_overspeed != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERCURRENT] = (general_error->inverter1_overcurrent != 0);
+    errors[EPHORUS_WHEEL_FAULT_SHORT_CIRCUIT] = (general_error->inverter1_short_circuit != 0);
+    errors[EPHORUS_WHEEL_FAULT_SUM_PHASE_CURRENTS] = (general_error->inverter1_sum_phase_currents != 0);
+    errors[EPHORUS_WHEEL_FAULT_INTERNAL_FAULT] = (general_error->inverter1_internal_fault != 0);
 }
 
 /*!
@@ -124,17 +124,17 @@ EAGLETRT_STATIC void prv_ephorus_fill_inv1(const struct CanInvertersEphoruserror
  * \param errors[out] Array of bools to fill with the wheel's faults.
  */
 EAGLETRT_STATIC void prv_ephorus_fill_inv2(const struct CanInvertersEphoruserror *general_error, bool errors[EPHORUS_WHEEL_FAULT_COUNT]) {
-    errors[EPHORUS_WHEEL_FAULT_CONTROL_ERROR] = (general_error->inverter2controlerror != 0);
-    errors[EPHORUS_WHEEL_FAULT_TIMEOUT_COMM] = (general_error->inverter2timeoutcomm != 0);
-    errors[EPHORUS_WHEEL_FAULT_DISABLE_UNDER_LOAD] = (general_error->inverter2disableunderload != 0);
-    errors[EPHORUS_WHEEL_FAULT_POSITION_SENSOR] = (general_error->inverter2positionsensor != 0);
-    errors[EPHORUS_WHEEL_FAULT_MOTOR_TEMPERATURE] = (general_error->inverter2motortemperature != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERTEMPERATURE] = (general_error->inverter2overtemperature != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERSPEED] = (general_error->inverter2overspeed != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERCURRENT] = (general_error->inverter2overcurrent != 0);
-    errors[EPHORUS_WHEEL_FAULT_SHORT_CIRCUIT] = (general_error->inverter2shortcircuit != 0);
-    errors[EPHORUS_WHEEL_FAULT_SUM_PHASE_CURRENTS] = (general_error->inverter2sumphasecurrents != 0);
-    errors[EPHORUS_WHEEL_FAULT_INTERNAL_FAULT] = (general_error->inverter2internalfault != 0);
+    errors[EPHORUS_WHEEL_FAULT_CONTROL_ERROR] = (general_error->inverter2_control_error != 0);
+    errors[EPHORUS_WHEEL_FAULT_TIMEOUT_COMM] = (general_error->inverter2_timeout_comm != 0);
+    errors[EPHORUS_WHEEL_FAULT_DISABLE_UNDER_LOAD] = (general_error->inverter2_disable_under_load != 0);
+    errors[EPHORUS_WHEEL_FAULT_POSITION_SENSOR] = (general_error->inverter2_position_sensor != 0);
+    errors[EPHORUS_WHEEL_FAULT_MOTOR_TEMPERATURE] = (general_error->inverter2_motortemperature != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERTEMPERATURE] = (general_error->inverter2_overtemperature != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERSPEED] = (general_error->inverter2_overspeed != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERCURRENT] = (general_error->inverter2_overcurrent != 0);
+    errors[EPHORUS_WHEEL_FAULT_SHORT_CIRCUIT] = (general_error->inverter2_short_circuit != 0);
+    errors[EPHORUS_WHEEL_FAULT_SUM_PHASE_CURRENTS] = (general_error->inverter2_sum_phase_currents != 0);
+    errors[EPHORUS_WHEEL_FAULT_INTERNAL_FAULT] = (general_error->inverter2_internal_fault != 0);
 }
 
 /*!
@@ -144,17 +144,17 @@ EAGLETRT_STATIC void prv_ephorus_fill_inv2(const struct CanInvertersEphoruserror
  * \param errors[out] Array of bools to fill with the wheel's faults.
  */
 EAGLETRT_STATIC void prv_ephorus_fill_inv3(const struct CanInvertersEphoruserror *general_error, bool errors[EPHORUS_WHEEL_FAULT_COUNT]) {
-    errors[EPHORUS_WHEEL_FAULT_CONTROL_ERROR] = (general_error->inverter3controlerror != 0);
-    errors[EPHORUS_WHEEL_FAULT_TIMEOUT_COMM] = (general_error->inverter3timeoutcomm != 0);
-    errors[EPHORUS_WHEEL_FAULT_DISABLE_UNDER_LOAD] = (general_error->inverter3disableunderload != 0);
-    errors[EPHORUS_WHEEL_FAULT_POSITION_SENSOR] = (general_error->inverter3positionsensor != 0);
-    errors[EPHORUS_WHEEL_FAULT_MOTOR_TEMPERATURE] = (general_error->inverter3motortemperature != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERTEMPERATURE] = (general_error->inverter3overtemperature != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERSPEED] = (general_error->inverter3overspeed != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERCURRENT] = (general_error->inverter3overcurrent != 0);
-    errors[EPHORUS_WHEEL_FAULT_SHORT_CIRCUIT] = (general_error->inverter3shortcircuit != 0);
-    errors[EPHORUS_WHEEL_FAULT_SUM_PHASE_CURRENTS] = (general_error->inverter3sumphasecurrents != 0);
-    errors[EPHORUS_WHEEL_FAULT_INTERNAL_FAULT] = (general_error->inverter3internalfault != 0);
+    errors[EPHORUS_WHEEL_FAULT_CONTROL_ERROR] = (general_error->inverter3_control_error != 0);
+    errors[EPHORUS_WHEEL_FAULT_TIMEOUT_COMM] = (general_error->inverter3_timeout_comm != 0);
+    errors[EPHORUS_WHEEL_FAULT_DISABLE_UNDER_LOAD] = (general_error->inverter3_disable_under_load != 0);
+    errors[EPHORUS_WHEEL_FAULT_POSITION_SENSOR] = (general_error->inverter3_position_sensor != 0);
+    errors[EPHORUS_WHEEL_FAULT_MOTOR_TEMPERATURE] = (general_error->inverter3_motortemperature != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERTEMPERATURE] = (general_error->inverter3_overtemperature != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERSPEED] = (general_error->inverter3_overspeed != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERCURRENT] = (general_error->inverter3_overcurrent != 0);
+    errors[EPHORUS_WHEEL_FAULT_SHORT_CIRCUIT] = (general_error->inverter3_short_circuit != 0);
+    errors[EPHORUS_WHEEL_FAULT_SUM_PHASE_CURRENTS] = (general_error->inverter3_sum_phase_currents != 0);
+    errors[EPHORUS_WHEEL_FAULT_INTERNAL_FAULT] = (general_error->inverter3_internal_fault != 0);
 }
 
 /*!
@@ -164,17 +164,17 @@ EAGLETRT_STATIC void prv_ephorus_fill_inv3(const struct CanInvertersEphoruserror
  * \param errors[out] Array of bools to fill with the wheel's faults.
  */
 EAGLETRT_STATIC void prv_ephorus_fill_inv4(const struct CanInvertersEphoruserror *general_error, bool errors[EPHORUS_WHEEL_FAULT_COUNT]) {
-    errors[EPHORUS_WHEEL_FAULT_CONTROL_ERROR] = (general_error->inverter4controlerror != 0);
-    errors[EPHORUS_WHEEL_FAULT_TIMEOUT_COMM] = (general_error->inverter4timeoutcomm != 0);
-    errors[EPHORUS_WHEEL_FAULT_DISABLE_UNDER_LOAD] = (general_error->inverter4disableunderload != 0);
-    errors[EPHORUS_WHEEL_FAULT_POSITION_SENSOR] = (general_error->inverter4positionsensor != 0);
-    errors[EPHORUS_WHEEL_FAULT_MOTOR_TEMPERATURE] = (general_error->inverter4motortemperature != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERTEMPERATURE] = (general_error->inverter4overtemperature != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERSPEED] = (general_error->inverter4overspeed != 0);
-    errors[EPHORUS_WHEEL_FAULT_OVERCURRENT] = (general_error->inverter4overcurrent != 0);
-    errors[EPHORUS_WHEEL_FAULT_SHORT_CIRCUIT] = (general_error->inverter4shortcircuit != 0);
-    errors[EPHORUS_WHEEL_FAULT_SUM_PHASE_CURRENTS] = (general_error->inverter4sumphasecurrents != 0);
-    errors[EPHORUS_WHEEL_FAULT_INTERNAL_FAULT] = (general_error->inverter4internalfault != 0);
+    errors[EPHORUS_WHEEL_FAULT_CONTROL_ERROR] = (general_error->inverter4_control_error != 0);
+    errors[EPHORUS_WHEEL_FAULT_TIMEOUT_COMM] = (general_error->inverter4_timeout_comm != 0);
+    errors[EPHORUS_WHEEL_FAULT_DISABLE_UNDER_LOAD] = (general_error->inverter4_disable_under_load != 0);
+    errors[EPHORUS_WHEEL_FAULT_POSITION_SENSOR] = (general_error->inverter4_position_sensor != 0);
+    errors[EPHORUS_WHEEL_FAULT_MOTOR_TEMPERATURE] = (general_error->inverter4_motortemperature != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERTEMPERATURE] = (general_error->inverter4_overtemperature != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERSPEED] = (general_error->inverter4_overspeed != 0);
+    errors[EPHORUS_WHEEL_FAULT_OVERCURRENT] = (general_error->inverter4_overcurrent != 0);
+    errors[EPHORUS_WHEEL_FAULT_SHORT_CIRCUIT] = (general_error->inverter4_short_circuit != 0);
+    errors[EPHORUS_WHEEL_FAULT_SUM_PHASE_CURRENTS] = (general_error->inverter4_sum_phase_currents != 0);
+    errors[EPHORUS_WHEEL_FAULT_INTERNAL_FAULT] = (general_error->inverter4_internal_fault != 0);
 }
 
 typedef void (*ephorus_fill_fault_function)(const struct CanInvertersEphoruserror *, bool[EPHORUS_WHEEL_FAULT_COUNT]);
@@ -219,12 +219,12 @@ EAGLETRT_STATIC uint32_t prv_ephorus_get_wheel_fault_bits(const struct CanInvert
  */
 EAGLETRT_STATIC uint32_t prv_ephorus_get_general_fault_bits(const struct CanInvertersEphoruserror *general_error) {
     uint32_t bits = 0;
-    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_CONTROL_DISABLED, general_error->controldisabled != 0);
-    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_LV_SUPPLY, general_error->lvsupply != 0);
-    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_DC_UNDERVOLTAGE_12, general_error->inverter12dcundervoltage != 0);
-    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_DC_OVERVOLTAGE_12, general_error->inverter12dcovervoltage != 0);
-    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_DC_UNDERVOLTAGE_34, general_error->inverter34dcundervoltage != 0);
-    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_DC_OVERVOLTAGE_34, general_error->inverter34dcovervoltage != 0);
+    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_CONTROL_DISABLED, general_error->control_disabled != 0);
+    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_LV_SUPPLY, general_error->lv_supply != 0);
+    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_DC_UNDERVOLTAGE_12, general_error->inverter12_dc_undervoltage != 0);
+    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_DC_OVERVOLTAGE_12, general_error->inverter12_dc_overvoltage != 0);
+    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_DC_UNDERVOLTAGE_34, general_error->inverter34_dc_undervoltage != 0);
+    bits = EAGLETRT_API_BIT_SET_IF(bits, EPHORUS_GENERAL_FAULT_DC_OVERVOLTAGE_34, general_error->inverter34_dc_overvoltage != 0);
     return bits;
 }
 
@@ -254,11 +254,11 @@ EAGLETRT_STATIC bool prv_ephorus_has_wheel_general_faults(uint32_t general_bits,
  * \param outbound_a[in] The decoded OutboundA frame.
  */
 EAGLETRT_STATIC void prv_ephorus_apply_outbound_a(struct EphorusWheelState *wheel, const struct CanInvertersEphorusinverter1telemetrya *outbound_a) {
-    wheel->tlm.state = prv_ephorus_get_state_from_raw(outbound_a->inverterstate);
-    wheel->tlm.ready = outbound_a->inverterready != 0;
-    wheel->tlm.torque_nm = outbound_a->torqueactual;
-    wheel->tlm.temp_motor_c = outbound_a->temperaturemotor;
-    wheel->tlm.temp_switches_c = outbound_a->temperaturepowerswitches;
+    wheel->tlm.state = prv_ephorus_get_state_from_raw(outbound_a->inverter_state);
+    wheel->tlm.ready = outbound_a->inverter_ready != 0;
+    wheel->tlm.torque_nm = outbound_a->torque_actual;
+    wheel->tlm.temp_motor_c = outbound_a->temperature_motor;
+    wheel->tlm.temp_switches_c = outbound_a->temperature_power_switches;
 }
 
 /*!
@@ -268,7 +268,7 @@ EAGLETRT_STATIC void prv_ephorus_apply_outbound_a(struct EphorusWheelState *whee
  * \param outbound_b[in] The decoded OutboundB frame.
  */
 EAGLETRT_STATIC void prv_ephorus_apply_outbound_b(struct EphorusWheelState *wheel, const struct CanInvertersEphorusinverter1telemetryb *outbound_b) {
-    wheel->tlm.speed_rpm = outbound_b->speedactual;
+    wheel->tlm.speed_rpm = outbound_b->speed_actual;
 }
 
 /*!
@@ -278,11 +278,11 @@ EAGLETRT_STATIC void prv_ephorus_apply_outbound_b(struct EphorusWheelState *whee
  * \param general_outbound[in] The decoded GeneralOutbound frame.
  */
 EAGLETRT_STATIC void prv_ephorus_apply_general(struct EphorusHandler *handle, const struct CanInvertersEphorustelemetry *general_outbound) {
-    handle->general.dclink_voltage_12_v = general_outbound->dclinkvoltage12actual;
-    handle->general.dclink_voltage_34_v = general_outbound->dclinkvoltage34actual;
-    handle->general.dclink_good_12 = general_outbound->dclinkgood12 != 0;
-    handle->general.dclink_good_34 = general_outbound->dclinkgood34 != 0;
-    handle->general.enable_mirror = general_outbound->mirrorcontrolenable != 0;
+    handle->general.dclink_voltage_12_v = general_outbound->dc_link_voltage12_actual;
+    handle->general.dclink_voltage_34_v = general_outbound->dc_link_voltage34_actual;
+    handle->general.dclink_good_12 = general_outbound->dc_link_good12 != 0;
+    handle->general.dclink_good_34 = general_outbound->dc_link_good34 != 0;
+    handle->general.enable_mirror = general_outbound->mirror_control_enable != 0;
 }
 
 /*!
@@ -420,16 +420,22 @@ enum EphorusReturnCode ephorus_api_build_setpoints(struct EphorusHandler *handle
 
     /* All inverterNsetpoints share one layout in the union; fill the canonical
      * member and let serialize_from_id() encode it under this wheel's tx id. */
-    union CanInvertersMessages msg = { 0 };
+    union CanInvertersMessage msg = { 0 };
     msg.ephorusinverter1setpoints = (struct CanInvertersEphorusinverter1setpoints){
-        .enableinverter = drive,
-        .reseterror = reset,
-        .ascallowed = 1,     /* hardcoded as it should be always used with fisher motors */
-        .currentcontrol = 0, /* never current mode over this network */
-        .ackerr = ack,
-        .speedsetpoint = speed_setpoint,
-        .torquelimitpositive = torque_limit_positive,
-        .torquelimitnegative = torque_limit_negative,
+        .enable_inverter = drive
+                               ? CAN_INVERTERS_EPHORUSINVERTER1SETPOINTS_ENABLE_INVERTER_ENABLE_CONTROL
+                               : CAN_INVERTERS_EPHORUSINVERTER1SETPOINTS_ENABLE_INVERTER_DISABLE_CONTROL,
+        .reset_error = reset
+                           ? CAN_INVERTERS_EPHORUSINVERTER1SETPOINTS_RESET_ERROR_RESET_ERROR
+                           : CAN_INVERTERS_EPHORUSINVERTER1SETPOINTS_RESET_ERROR_,
+        .asc_allowed = 1,     /* hardcoded as it should be always used with fisher motors */
+        .current_control = 0, /* never current mode over this network */
+        .ack_err = ack
+                       ? CAN_INVERTERS_EPHORUSINVERTER1SETPOINTS_ACK_ERR_RESET_ERRORBITS_ON_RISING_EDGE
+                       : CAN_INVERTERS_EPHORUSINVERTER1SETPOINTS_ACK_ERR_ERRORBITS_REMAIN_LATCHED,
+        .speed_setpoint = speed_setpoint,
+        .torque_limit_positive = torque_limit_positive,
+        .torque_limit_negative = torque_limit_negative,
     };
 
     uint32_t tx_id = wheel_state->can_ids.tx_id;
@@ -449,7 +455,7 @@ void ephorus_api_handle_frame(struct EphorusHandler *handle, uint32_t frame_id, 
         return;
     }
 
-    union CanInvertersMessages msg = { 0 };
+    union CanInvertersMessage msg = { 0 };
     if (can_inverters_api_deserialize_from_id((enum CanInvertersMessageFrameId)frame_id, (uint8_t *)data, &msg) != 0) {
         return;
     }

@@ -21,9 +21,7 @@
 #include "adc.h"
 #include "can.h"
 #include "dma.h"
-#include "logger.h"
 #include "spi.h"
-#include "stm32f7xx_hal.h"
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
@@ -344,7 +342,6 @@ void Error_Handler(void) {
     }
     /* USER CODE END Error_Handler_Debug */
 }
-
 #ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
