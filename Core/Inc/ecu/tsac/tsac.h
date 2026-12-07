@@ -25,12 +25,12 @@ struct TsacHandler {
      * \brief Tractive system state to be requested to TSAC.
      * \details Set to true when the FSM requires the tractive system to be enabled.
      */
-    bool ts_state_to_require;
+    enum CanPrimaryBmsSetStatus ts_state_to_require;
 
     /*!
      * \brief Current status of the TSAC mainboard.
      */
-    enum CanPrimaryTsacstatusMainboardstatus tsac_status;
+    enum CanPrimaryTsacMainboardStatus tsac_status;
 
     /*!
      * \brief Timestamp of the last received TSAC status message.

@@ -74,21 +74,21 @@ enum ControlsReturnCode controls_api_set_status(enum ControlsStatus status) {
 
 // TODO: move to timebase, use the right message
 enum ControlsReturnCode controls_api_periodically_send_controls(uint32_t tick_ms) {
-    if (tick_ms - controls_handler.last_tick_ms_can_send >= can_primary_cycle_time_controlmapsset) {
+    if (tick_ms - controls_handler.last_tick_ms_can_send >= can_primary_cycle_time_controlmaps) {
         controls_handler.last_tick_ms_can_send = tick_ms;
 
-        union CanPrimaryMessages message = { 0 };
-        message.controlmapsset = (struct CanPrimaryControlmapsset){
+        union CanPrimaryMessage message = { 0 };
+        message.controlmaps = (struct CanPrimaryControlmaps){
             .power = controls_api_get_control_value(CONTROLS_NAME_POWER),
             .regen = controls_api_get_control_value(CONTROLS_NAME_REGEN),
-            .torquevectoring = controls_api_get_control_value(CONTROLS_NAME_TORQUE_VECTORING),
-            .launchcontrol = controls_api_get_control_value(CONTROLS_NAME_LAUNCH_CONTROL),
+            .torque_vectoring = controls_api_get_control_value(CONTROLS_NAME_TORQUE_VECTORING),
+            .slip = controls_api_get_control_value(CONTROLS_NAME_LAUNCH_CONTROL),
         };
         struct CanCommunicationFrame frame;
 
-        if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_CONTROLMAPSSET, &message, frame.data) != -1) {
-            frame.id = CAN_PRIMARY_MESSAGE_FRAME_ID_CONTROLMAPSSET;
-            frame.length = can_primary_byte_size_controlmapsset;
+        if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_CONTROLMAPS, &message, frame.data) != -1) {
+            frame.id = CAN_PRIMARY_MESSAGE_FRAME_ID_CONTROLMAPS;
+            frame.length = can_primary_byte_size_controlmaps;
             EAGLETRT_API_UNUSED(can_communication_api_add_to_tx(CAN_COMMUNICATION_NETWORK_PRIMARY, &frame));
         }
     }

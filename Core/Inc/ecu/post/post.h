@@ -11,6 +11,7 @@
 #include "as-driver.h"
 #include "buzzer.h"
 #include "can-communication.h"
+#include "flashing.h"
 #include "inverters.h"
 #include "lights.h"
 #include "raspberry.h"
@@ -19,6 +20,7 @@
 #include "tsac.h"
 #include "vehicle.h"
 #include "controls.h"
+#include "watchdogs.h"
 
 /*!
  * \brief Return codes for the post module APIs
@@ -69,6 +71,10 @@ struct PostConfig {
     /* --- Controls callbacks --- */
     controls_send_callback controls_send;                 /*!< Callback to send messages for controls */
     controls_send_receive_callback controls_send_receive; /*!< Callback to send and receive messages for controls */
+
+    struct WatchdogHandler *watchdog_handler;
+
+    flashing_system_reset_callback flashing_system_reset;
 };
 
 #endif

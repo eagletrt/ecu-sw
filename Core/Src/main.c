@@ -21,9 +21,7 @@
 #include "adc.h"
 #include "can.h"
 #include "dma.h"
-#include "logger.h"
 #include "spi.h"
-#include "stm32f7xx_hal.h"
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
@@ -38,6 +36,7 @@
 #include "buzzer-api.h"
 #include "logger-api.h"
 #include "post.h"
+#include "watchdogs-api.h"
 #include <stdint.h>
 /* USER CODE END Includes */
 
@@ -65,6 +64,7 @@
 /* USER CODE BEGIN PV */
 EAGLETRT_STATIC struct ArenaAllocatorHandler arena_allocator_handler;
 EAGLETRT_STATIC struct PalHandler logger_pal_handler;
+EAGLETRT_STATIC struct WatchdogHandler watchdog_handler;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -152,6 +152,8 @@ int main(void) {
     EAGLETRT_API_UNUSED(logger_api_init(&logger_pal_handler, LOGGER_ENABLED));
     // end of LOGGER configuration ------------------------------------------------------
 
+    watchdogs_api_init_pool(&watchdog_handler, HAL_GetTick);
+
     // Initialize POST configuration ----------------------------------------------------
     logger_api_log(LOGGER_LEVEL_DEBUG, "Initialize POST");
 
@@ -195,6 +197,8 @@ int main(void) {
         .lights_set_state = gpio_set_light_state,
         .controls_send = spi_send,
         .controls_send_receive = spi_send_receive,
+        .watchdog_handler = &watchdog_handler,
+        .flashing_system_reset = NVIC_SystemReset,
     };
 
     // Populate buzzer configuration arrays
@@ -241,6 +245,8 @@ int main(void) {
         /* USER CODE BEGIN 3 */
 
         fsm_data.tick = HAL_GetTick();
+
+        watchdogs_api_routine(&watchdog_handler);
 
         //run the fsm
         fsm_run(&fsm_data);
@@ -338,7 +344,6 @@ void Error_Handler(void) {
     }
     /* USER CODE END Error_Handler_Debug */
 }
-
 #ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
