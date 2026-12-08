@@ -108,10 +108,11 @@ enum CanCommunicationReturnCode can_communication_router_api_receive_primary(str
         }
 
         case CAN_PRIMARY_MESSAGE_FRAME_ID_CONTROLMAPSSET: {
-            controls_api_set_control_value(CONTROLS_NAME_POWER, message.controlmaps.power * controls_api_max_level);
-            controls_api_set_control_value(CONTROLS_NAME_REGEN, message.controlmaps.regen * controls_api_max_level);
-            controls_api_set_control_value(CONTROLS_NAME_TORQUE_VECTORING, message.controlmaps.torque_vectoring * controls_api_max_level);
-            controls_api_set_control_value(CONTROLS_NAME_LAUNCH_CONTROL, message.controlmaps.slip);
+            controls_api_set_control_level(CONTROLS_LEVEL_POWER, message.controlmaps.power);
+            controls_api_set_control_level(CONTROLS_LEVEL_REGEN, message.controlmaps.regen);
+            controls_api_set_control_level(CONTROLS_LEVEL_TORQUE_VECTORING, message.controlmaps.torque_vectoring);
+            controls_api_set_slip_control(message.controlmaps.slip);
+            break;
         }
 
         case CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFLASHINGRX: {

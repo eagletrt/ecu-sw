@@ -10,18 +10,30 @@
 #define CONTROLS_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #include "ephorus.h"
 #include "ecu-common.h"
 
 /*!
- * \brief The maximum level allowed by the controls
+ * \brief Callback used by the controls module to send data
+ *
+ * \param[in] network The SPI network to select
+ * \param[in] data A pointer to the buffer containing the data to send
+ * \param[in] size The length of \p data in bytes
  */
-constexpr uint8_t controls_api_max_level = 10U;
+typedef void (*controls_send_callback)(enum SpiNetwork network, const uint8_t *const data, const size_t size);
 
-typedef void (*controls_send_callback)(const enum SpiNetwork network, const uint8_t *const data, const size_t size);
-
-typedef void (*controls_send_receive_callback)(const enum SpiNetwork network,
+/*!
+ * \brief Callback used by the controls module to send data and receive a response
+ *
+ * \param[in] network The SPI network to select
+ * \param[in] data A pointer to the buffer containing the data to send
+ * \param[out] out A pointer to the buffer where the received data is stored
+ * \param[in] size The length of \p data in bytes
+ * \param[in] out_size The number of bytes that should be received, \p out must be able to hold at least this many bytes
+ */
+typedef void (*controls_send_receive_callback)(enum SpiNetwork network,
                                                const uint8_t *const data,
                                                uint8_t *const out,
                                                const size_t size,
@@ -31,20 +43,19 @@ typedef void (*controls_send_receive_callback)(const enum SpiNetwork network,
  * \brief The possible return codes of the controls module functions
  */
 enum ControlsReturnCode {
-    CONTROLS_RC_OK,
-    CONTROLS_RC_NULL_POINTER,
-    CONTROLS_RC_ERROR,
+    CONTROLS_RC_OK,           /*!< The operation completed successfully */
+    CONTROLS_RC_NULL_POINTER, /*!< A required pointer argument was NULL */
+    CONTROLS_RC_ERROR,        /*!< The operation failed, for example because an argument was out of range */
 };
 
 /*!
- * \brief The name of the individual controls
+ * \brief The name of the individual tunable controls
  */
-enum ControlsName : uint8_t {
-    CONTROLS_NAME_POWER,            /*!< The level of the power control set from the steering wheel (0..=10) */
-    CONTROLS_NAME_REGEN,            /*!< The level of the regenerative braking set from the steering wheel (0..=10) */
-    CONTROLS_NAME_TORQUE_VECTORING, /*!< The level of the torque vectoring set from the steering wheel (0..=10) */
-    CONTROLS_NAME_LAUNCH_CONTROL,   /*!< The toggle for the launch control */
-    CONTROLS_NAME_COUNT,
+enum ControlsLevel : uint8_t {
+    CONTROLS_LEVEL_POWER,            /*!< The level of the power control set from the steering wheel (0..=10) */
+    CONTROLS_LEVEL_REGEN,            /*!< The level of the regenerative braking set from the steering wheel (0..=10) */
+    CONTROLS_LEVEL_TORQUE_VECTORING, /*!< The level of the torque vectoring set from the steering wheel (0..=10) */
+    CONTROLS_LEVEL_COUNT,
 };
 
 /*!
@@ -60,7 +71,8 @@ enum ControlsStatus : uint8_t {
  * \brief The handler of the module
  */
 struct ControlsHandler {
-    uint8_t values[CONTROLS_NAME_COUNT];            /*!< The values of the controls */
+    float level[CONTROLS_LEVEL_COUNT];              /*!< The level of the tunable controls */
+    bool slip_toggled;                              /*!< The status of the slip control (on/off) */
     float requested_torque_nm[EPHORUS_WHEEL_COUNT]; /*!< Raw torque requested from the controls */
     enum ControlsStatus status;                     /*!< The status of the controls */
     uint32_t last_tick_ms_can_send;                 /*!< The last tick in milliseconds when the control levels were sent */

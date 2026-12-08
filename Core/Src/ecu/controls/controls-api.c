@@ -28,18 +28,28 @@ enum ControlsReturnCode controls_api_init(controls_send_callback send, controls_
     return CONTROLS_RC_OK;
 }
 
-uint8_t controls_api_get_control_value(enum ControlsName control) {
+float controls_api_get_control_level(enum ControlsLevel control) {
     // If the specified control is not valid default to 0, otherwise return the current value of the control
-    return (control >= CONTROLS_NAME_COUNT ? 0U : controls_handler.values[control]);
+    return (control >= CONTROLS_LEVEL_COUNT ? .0F : controls_handler.level[control]);
 }
 
-enum ControlsReturnCode controls_api_set_control_value(enum ControlsName control, uint8_t value) {
-    if (control >= CONTROLS_NAME_COUNT) {
+enum ControlsReturnCode controls_api_set_control_level(enum ControlsLevel control, float level) {
+    if (control >= CONTROLS_LEVEL_COUNT) {
         return CONTROLS_RC_ERROR;
     }
 
-    // If the specified control is the launch control then clamp to 1 (because it's a bool), otherwise clamp to the maximum allowed value
-    controls_handler.values[control] = EAGLETRT_API_CLAMP(value, 0, (control == CONTROLS_NAME_LAUNCH_CONTROL) ? 1 : controls_api_max_level);
+    constexpr float controls_api_max_level = 1.F;
+    controls_handler.level[control] = EAGLETRT_API_CLAMP(level, .0F, controls_api_max_level);
+
+    return CONTROLS_RC_OK;
+}
+
+bool controls_api_get_slip_control(void) {
+    return controls_handler.slip_toggled;
+}
+
+enum ControlsReturnCode controls_api_set_slip_control(bool toggled) {
+    controls_handler.slip_toggled = toggled;
 
     return CONTROLS_RC_OK;
 }
@@ -72,17 +82,17 @@ enum ControlsReturnCode controls_api_set_status(enum ControlsStatus status) {
     return CONTROLS_RC_OK;
 }
 
-// TODO: move to timebase, use the right message
+// TODO: move to timebase
 enum ControlsReturnCode controls_api_periodically_send_controls(uint32_t tick_ms) {
     if (tick_ms - controls_handler.last_tick_ms_can_send >= can_primary_cycle_time_controlmaps) {
         controls_handler.last_tick_ms_can_send = tick_ms;
 
         union CanPrimaryMessage message = { 0 };
         message.controlmaps = (struct CanPrimaryControlmaps){
-            .power = controls_api_get_control_value(CONTROLS_NAME_POWER),
-            .regen = controls_api_get_control_value(CONTROLS_NAME_REGEN),
-            .torque_vectoring = controls_api_get_control_value(CONTROLS_NAME_TORQUE_VECTORING),
-            .slip = controls_api_get_control_value(CONTROLS_NAME_LAUNCH_CONTROL),
+            .power = controls_api_get_control_level(CONTROLS_LEVEL_POWER),
+            .regen = controls_api_get_control_level(CONTROLS_LEVEL_REGEN),
+            .torque_vectoring = controls_api_get_control_level(CONTROLS_LEVEL_TORQUE_VECTORING),
+            .slip = controls_api_get_slip_control(),
         };
         struct CanCommunicationFrame frame;
 
