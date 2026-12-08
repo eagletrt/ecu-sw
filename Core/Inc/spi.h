@@ -50,27 +50,51 @@ void MX_SPI3_Init(void);
 /*!
  * \brief Send data via an SPI network
  *
- * \param network The SPI network to select
- * \param data A pointer to the data to send
- * \param size The length of data in bytes
+ * \param[in] network The SPI network to select
+ * \param[in] data A pointer to the data to send
+ * \param[in] size The length of data in bytes
  */
 void spi_send(enum SpiNetwork network, const uint8_t *data, size_t size);
 
 /*!
  * \brief Send and receive data via an SPI network
  *
- * \param network The SPI network to select
- * \param data A pointer to the data to send
- * \param out[out] A pointer to the array where the received data is stored
- * \param size The length of data in bytes
- * \param out_size The number of bytes that should be received
+ * \param[in] network The SPI network to select
+ * \param[in] data A pointer to the data to send
+ * \param[out] out A pointer to the array where the received data is stored
+ * \param[in] size The length of data in bytes
+ * \param[in] out_size The number of bytes that should be received
  */
-void spi_send_receive(
-    enum SpiNetwork network,
-    const uint8_t *data,
-    uint8_t *out,
-    size_t size,
-    size_t out_size);
+void spi_send_receive(enum SpiNetwork network,
+                      const uint8_t *data,
+                      uint8_t *out,
+                      size_t size,
+                      size_t out_size);
+
+/*!
+ * \brief Send data to the Raspberry Pi via the SPI network
+ *
+ * Wrapper around spi_send() that targets the SPI network connected to the Raspberry Pi.
+ *
+ * \param[in] data A pointer to the data to send
+ * \param[in] size The length of \p data in bytes
+ */
+void spi_send_raspberry(const uint8_t *data, size_t size);
+
+/*!
+ * \brief Send data to the Raspberry Pi and receive a response via the SPI network
+ *
+ * Wrapper around spi_send_receive() that targets the SPI network connected to the Raspberry Pi.
+ *
+ * \param[in] data A pointer to the data to send
+ * \param[out] out A pointer to the array where the received data is stored
+ * \param[in] size The length of \p data in bytes
+ * \param[in] out_size The number of bytes that should be received
+ */
+void spi_send_receive_raspberry(const uint8_t *data,
+                                uint8_t *out,
+                                size_t size,
+                                size_t out_size);
 
 /* USER CODE END Prototypes */
 

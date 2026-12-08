@@ -13,28 +13,24 @@
 #include <stddef.h>
 
 #include "ephorus.h"
-#include "ecu-common.h"
 
 /*!
  * \brief Callback used by the controls module to send data
  *
- * \param[in] network The SPI network to select
  * \param[in] data A pointer to the buffer containing the data to send
  * \param[in] size The length of \p data in bytes
  */
-typedef void (*controls_send_callback)(enum SpiNetwork network, const uint8_t *const data, const size_t size);
+typedef void (*controls_send_callback)(const uint8_t *const data, const size_t size);
 
 /*!
  * \brief Callback used by the controls module to send data and receive a response
  *
- * \param[in] network The SPI network to select
  * \param[in] data A pointer to the buffer containing the data to send
  * \param[out] out A pointer to the buffer where the received data is stored
  * \param[in] size The length of \p data in bytes
  * \param[in] out_size The number of bytes that should be received, \p out must be able to hold at least this many bytes
  */
-typedef void (*controls_send_receive_callback)(enum SpiNetwork network,
-                                               const uint8_t *const data,
+typedef void (*controls_send_receive_callback)(const uint8_t *const data,
                                                uint8_t *const out,
                                                const size_t size,
                                                const size_t out_size);

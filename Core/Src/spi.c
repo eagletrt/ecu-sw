@@ -296,4 +296,15 @@ void spi_send_receive(
     HAL_GPIO_WritePin(port, pin, GPIO_PIN_SET);
 }
 
+void spi_send_raspberry(const uint8_t *const data, const size_t size) {
+    spi_send(SPI_NETWORK_RASPBERRY, data, size);
+}
+
+void spi_send_receive_raspberry(const uint8_t *const data,
+                                uint8_t *const out,
+                                const size_t size,
+                                const size_t out_size) {
+    spi_send_receive(SPI_NETWORK_RASPBERRY, data, out, size, out_size);
+}
+
 /* USER CODE END 1 */
