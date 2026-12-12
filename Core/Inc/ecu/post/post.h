@@ -55,8 +55,8 @@ struct PostConfig {
     raspberry_pin_control_callback raspberry_pin_control;  /*!< Callback to control physical hardware state pins on the Raspberry Pi interface. */
     enum RaspberryControlPinState raspberry_initial_state; /*!< Dynamic initialization state requested for the RaspberryPi at boot. */
 
-    /* --- Shutdown callbacks --- */
-    shutdown_control_relay_callback shutdown_control_relay; /*!< Callback to set the system's shutdown state. */
+    /* --- Shutdown config --- */
+    struct ShutdownConfig shutdown_config;
 
     /* --- Pedals callbacks --- */
     pedals_get_tick_callback pedals_get_tick; /*!< Callback to retrieve the current tick count from the pedals module. */

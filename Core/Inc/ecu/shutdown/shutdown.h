@@ -16,8 +16,9 @@
  * \brief Return codes for the shutdown_set_state_callback function.
  */
 enum ShutdownReturnCode : uint8_t {
-    SHUTDOWN_RC_OK,    /*!< The shutdown line state was set successfully. */
-    SHUTDOWN_RC_ERROR, /*!< An error occurred while setting the shutdown line state. */
+    SHUTDOWN_RC_OK,           /*!< The shutdown line state was set successfully. */
+    SHUTDOWN_RC_NULL_POINTER, /*!< A required pointer is NULL */
+    SHUTDOWN_RC_ERROR,        /*!< An error occurred while setting the shutdown line state. */
 };
 
 /*!
@@ -26,7 +27,7 @@ enum ShutdownReturnCode : uint8_t {
 enum ShutdownName : uint8_t {
     SHUTDOWN_NAME_BEFORE_ECU, /*!< The shutdown line is being read before the ECU. */
     SHUTDOWN_NAME_AFTER_ECU,  /*!< The shutdown line is being read after the ECU. */
-    SHUTDOWN_NAME_COUNT       /*!< The number of possible reading positions for the shutdown line. */
+    SHUTDOWN_NAME_COUNT,      /*!< The number of possible reading positions for the shutdown line. */
 };
 
 /*!
@@ -36,7 +37,7 @@ enum ShutdownState : uint8_t {
     SHUTDOWN_STATE_OPEN,   /*!< The shutdown line is open. */
     SHUTDOWN_STATE_CLOSED, /*!< The shutdown line is closed. */
     SHUTDOWN_STATE_ERROR,  /*!< The shutdown line is an implausible state. */
-    SHUTDOWN_STATE_COUNT   /*!< The number of possible states for the shutdown line. */
+    SHUTDOWN_STATE_COUNT,  /*!< The number of possible states for the shutdown line. */
 };
 
 /*!
@@ -50,12 +51,28 @@ enum ShutdownState : uint8_t {
 typedef enum ShutdownReturnCode (*shutdown_control_relay_callback)(bool relay_state);
 
 /*!
+ * \brief Callback function type to run a conversion of the voltage readings for the shutdown line.
+ *
+ * \retval SHUTDOWN_RC_OK    The conversion started successfully.
+ * \retval SHUTDOWN_RC_ERROR An error occurred while starting the conversion.
+ */
+typedef enum ShutdownReturnCode (*shutdown_run_conversion_callback)(void);
+
+/*!
+ * \brief Configuration for the shutdown module.
+ */
+struct ShutdownConfig {
+    shutdown_control_relay_callback control_relay;   /*!< Callback function to set the state of the shutdown line. */
+    shutdown_run_conversion_callback run_conversion; /*! Callback function to run a conversion for the shutdown line. */
+};
+
+/*!
  * \brief Handler that hold status of the shutdown line.
  */
 struct ShutdownHandler {
-    shutdown_control_relay_callback control_relay; /*!< Callback function to set the state of the shutdown line. */
-    float voltages[SHUTDOWN_NAME_COUNT];           /*!< Array to hold the voltage readings for each shutdown line position. */
-    uint32_t last_tick_ms_can_send;                /*!< The last tick in milliseconds when the voltages were sent over CAN. */
+    struct ShutdownConfig *config;
+    float voltages[SHUTDOWN_NAME_COUNT]; /*!< Array to hold the voltage readings for each shutdown line position. */
+    uint32_t last_tick_ms_can_send;      /*!< The last tick in milliseconds when the voltages were sent over CAN. */
 };
 
 #endif // SHUTDOWN_H

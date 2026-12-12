@@ -44,7 +44,7 @@ void MX_ADC1_Init(void);
 
 /* USER CODE BEGIN Prototypes */
 
-enum ShutdownReturnCode start_adc_conversion(void);
+enum ShutdownReturnCode adc_shutdown_run_conversion(void);
 
 /* USER CODE END Prototypes */
 

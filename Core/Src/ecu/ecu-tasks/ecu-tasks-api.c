@@ -2,7 +2,7 @@
 #include "tasks-api.h"
 #include "ecu-fsm-api.h"
 #include "can-communication-api.h"
-#include "adc.h" // bad practice :(
+#include "shutdown-api.h"
 
 static_assert(ECU_TASKS_COUNT <= TASKS_MAX_COUNT, "The task count exceeds the maximum amount of tasks allowed. Increase TASKS_MAX_COUNT or remove some task.");
 
@@ -39,8 +39,7 @@ EAGLETRT_STATIC void prv_ecu_tasks_rx(uint8_t task_id) {
 
 EAGLETRT_STATIC void prv_ecu_tasks_adc_run(uint8_t task_id) {
     EAGLETRT_API_UNUSED(task_id);
-    // TODO: abstract away from ADC
-    EAGLETRT_API_UNUSED(start_adc_conversion());
+    EAGLETRT_API_UNUSED(shutdown_api_run_conversion());
 }
 
 #define TASK(id, period, fn)          \

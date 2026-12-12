@@ -10,24 +10,35 @@
 #include "shutdown.h"
 
 /*!
- * \brief Initializes the shutdown line management using the provided handler.
+ * \brief Initializes the shutdown line management using the provided configuration.
  *
- * \param[in] control_relay_callback A callback function to set the state of the shutdown line.
+ * \param[in] config Pointer to the shutdown configuration structure containing
+ *                   the required callbacks.
  *
- * \retval SHUTDOWN_RC_OK if the shutdown line management was initialized successfully.
- * \retval SHUTDOWN_RC_ERROR if any error occurred during initialization (e.g. NULL callback).
+ * \retval SHUTDOWN_RC_OK           The shutdown line management was initialized successfully.
+ * \retval SHUTDOWN_RC_NULL_POINTER \p config or one of its required callbacks is NULL.
  */
-enum ShutdownReturnCode shutdown_api_init(shutdown_control_relay_callback control_relay_callback);
+enum ShutdownReturnCode shutdown_api_init(struct ShutdownConfig *config);
 
 /*!
  * \brief Controls the state of the shutdown line relay.
  *
- * \param[in] relay_state The desired state of the shutdown line (true for closed, false for open).
+ * \param[in] relay_state The desired state of the shutdown line relay
+ *                        (\c true for closed, \c false for open).
  *
- * \retval SHUTDOWN_RC_OK if the shutdown line relay state was set successfully.
- * \retval SHUTDOWN_RC_ERROR if an error occurred while setting the shutdown line relay state.
+ * \retval SHUTDOWN_RC_OK           The shutdown line relay state was set successfully.
+ * \retval SHUTDOWN_RC_NULL_POINTER The relay control callback is NULL.
  */
 enum ShutdownReturnCode shutdown_api_control_relay(bool relay_state);
+
+/*!
+ * \brief Run a conversion of the voltage readings for the shutdown line.
+ *
+ * \retval SHUTDOWN_RC_OK           The conversion started successfully.
+ * \retval SHUTDOWN_RC_ERROR        An error occurred while starting the conversion.
+ * \retval SHUTDOWN_RC_NULL_POINTER The conversion callback is not configured.
+ */
+enum ShutdownReturnCode shutdown_api_run_conversion(void);
 
 /*!
  * \brief Sets the voltage reading for the specified shutdown line position.
@@ -59,15 +70,5 @@ enum ShutdownState shutdown_api_get_state(enum ShutdownName name);
  * \return The voltage reading for the specified reading position.
  */
 float shutdown_api_get_voltage(enum ShutdownName name);
-
-/*!
- * \brief Periodically sends the voltage readings for all shutdown line positions over CAN.
- *
- * \param[in] tick_ms The current tick in milliseconds.
- *
- * \retval SHUTDOWN_RC_OK if the voltage readings were sent successfully.
- * \retval SHUTDOWN_RC_ERROR if an error occurred while sending the voltage readings (e.g. CAN transmission failure).
- */
-enum ShutdownReturnCode shutdown_api_periodically_send_voltages(uint32_t tick_ms);
 
 #endif // SHUTDOWN_API_H
