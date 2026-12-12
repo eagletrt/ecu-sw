@@ -21,6 +21,7 @@
 #include "tsac.h"
 #include "vehicle.h"
 #include "watchdogs.h"
+#include "ecu-tasks.h"
 
 /*!
  * \brief Return codes for the post module APIs
@@ -47,6 +48,8 @@ struct PostConfig {
     struct CanCommunicationNetworkConfig can_networks[CAN_COMMUNICATION_NETWORK_COUNT]; /*!< Explicit configuration blocks for the system's physical CAN networks. */
 
     struct CanSenderTasksConfig can_sender_tasks_config;
+
+    struct EcuTasksConfig ecu_tasks_config;
 
     /* --- RaspberryPi callbacks --- */
     raspberry_pin_control_callback raspberry_pin_control;  /*!< Callback to control physical hardware state pins on the Raspberry Pi interface. */

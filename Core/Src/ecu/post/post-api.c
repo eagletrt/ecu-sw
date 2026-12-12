@@ -21,6 +21,7 @@
 #include "tsac-api.h"
 #include "vehicle-api.h"
 #include "lights-api.h"
+#include "ecu-tasks-api.h"
 
 enum PostReturnCode post_api_do_init(struct PostConfig *post_config) {
     if (post_config == NULL) {
@@ -75,6 +76,10 @@ enum PostReturnCode post_api_do_init(struct PostConfig *post_config) {
     }
 
     if (can_sender_tasks_api_init(&post_config->can_sender_tasks_config) != CAN_SENDER_TASKS_RC_OK) {
+        final_status = POST_RC_ERROR;
+    }
+
+    if (ecu_tasks_api_init(&post_config->ecu_tasks_config) != ECU_TASKS_RC_OK) {
         final_status = POST_RC_ERROR;
     }
 

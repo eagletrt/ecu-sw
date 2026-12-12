@@ -19,12 +19,7 @@
  */
 constexpr uint32_t tson_required_press_time = 2000;
 
-/*!
- * \brief The data needed by the various states of the FSM
- */
-struct EcuFsmData {
-    uint32_t tick;
-};
+typedef uint32_t (*ecu_fsm_get_tick_callback)(void);
 
 /*!
  * \brief The ID of all the states of the FSM
@@ -60,6 +55,7 @@ enum EcuFsmStateId : uint8_t {
 
 enum EcuFsmReturnCode {
     ECU_FSM_RC_OK,
+    ECU_FSM_RC_NULL_POINTER,
     ECU_FSM_RC_ERROR,
 };
 
@@ -67,6 +63,10 @@ enum EcuFsmWatchdogId : uint8_t {
     ECU_FSM_WATCHDOG_PRECHARGE_TIMEOUT,
     ECU_FSM_WATCHDOG_INVERTER_ENABLE_TIMEOUT,
     ECU_FSM_WATCHDOG_COUNT,
+};
+
+struct EcuFsmConfig {
+    ecu_fsm_get_tick_callback get_tick;
 };
 
 struct EcuFsmInfo {
@@ -77,6 +77,7 @@ struct EcuFsmInfo {
 struct EcuFsmHandler {
     struct FSMHandler internal_handler;
     struct EcuFsmInfo info;
+    struct EcuFsmConfig config;
 };
 
 #endif // FSM_H

@@ -98,3 +98,17 @@ enum TemperaturesReturnCode temperatures_api_periodically_send_temperatures(uint
 
     return TEMPERATURES_RC_OK;
 }
+
+enum TemperaturesReturnCode temperatures_api_get(float temperatures[TEMPERATURES_NAME_COUNT]) {
+    for (enum EphorusWheel wheel = EPHORUS_WHEEL_FRONT_LEFT; wheel < EPHORUS_WHEEL_COUNT; wheel++) {
+        const struct EphorusWheelTelemetry *telemetry = inverters_api_get_wheel_telemetry(wheel);
+        if (telemetry == NULL) {
+            return TEMPERATURES_RC_ERROR;
+        }
+
+        temperatures[wheel] = telemetry->temp_motor_c;
+        temperatures[wheel] = telemetry->temp_switches_c;
+    }
+
+    return TEMPERATURES_RC_OK;
+}

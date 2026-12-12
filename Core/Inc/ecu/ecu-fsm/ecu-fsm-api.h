@@ -11,7 +11,7 @@
 /*!
  * \brief Initialise the FSM
  */
-enum EcuFsmReturnCode ecu_fsm_api_init(void);
+enum EcuFsmReturnCode ecu_fsm_api_init(ecu_fsm_get_tick_callback get_tick);
 
 /*!
  * \brief Run the FSM
@@ -19,6 +19,8 @@ enum EcuFsmReturnCode ecu_fsm_api_init(void);
  * \param[in, out] data A pointer to some data
  */
 enum EcuFsmReturnCode ecu_fsm_api_run(void *context);
+
+enum EcuFsmReturnCode ecu_fsm_api_transition_to(enum EcuFsmStateId state);
 
 enum EcuFsmStateId ecu_fsm_api_get_state(void);
 

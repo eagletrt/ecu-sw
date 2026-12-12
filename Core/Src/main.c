@@ -196,6 +196,9 @@ int main(void) {
             .get_tick = HAL_GetTick,
             .get_message = can_sender_api_get_message,
         },
+        .ecu_tasks_config = {
+            .get_tick = HAL_GetTick,
+        },
 
         // Direct assignment of single members during initialization
         .as_air_release = can_air_release_from_line,
@@ -224,8 +227,11 @@ int main(void) {
     HAL_CAN_Start(&hcan2);
     HAL_CAN_Start(&hcan3);
 
+    if (ecu_fsm_api_init(HAL_GetTick) != ECU_FSM_RC_OK) {
+        Error_Handler();
+    }
+
     // single call run_state to verify POST
-    ecu_fsm_api_init();
     ecu_fsm_api_run(&post_configuration);
 
     // enable can interrupts
@@ -238,33 +244,24 @@ int main(void) {
 
     shutdown_api_control_relay(true);
 
-    struct EcuFsmData fsm_data;
-
     /* USER CODE END 2 */
 
     /* Infinite loop */
     /* USER CODE BEGIN WHILE */
-    uint32_t t = HAL_GetTick();
     while (1) {
-        if (HAL_GetTick() - t >= 100) {
-            start_adc_conversion();
-            t = HAL_GetTick();
-        }
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
 
-        fsm_data.tick = HAL_GetTick();
-
         watchdogs_api_routine(&watchdog_handler);
 
         // TODO: Men at work
-        // EAGLETRT_API_UNUSED(ecu_tasks_api_routine());
+        EAGLETRT_API_UNUSED(ecu_tasks_api_routine());
         // EAGLETRT_API_UNUSED(ecu_watchdogs_api_routine());
-        // EAGLETRT_API_UNUSED(can_sender_tasks_api_routine());
+        EAGLETRT_API_UNUSED(can_sender_tasks_api_routine());
 
         //run the fsm
-        EAGLETRT_API_UNUSED(ecu_fsm_api_run(&fsm_data));
+        // EAGLETRT_API_UNUSED(ecu_fsm_api_run(&fsm_data));
 
         // Service the asynchronous buzzers once per loop, regardless of FSM state.
         // Sounds are triggered elsewhere with buzzer_api_request()

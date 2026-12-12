@@ -12,6 +12,7 @@
 #include "ecu-version.h"
 #include "shutdown-api.h"
 #include "tsac-api.h"
+#include "temperatures-api.h"
 
 /*! \brief Internal state of the CAN sender module. */
 EAGLETRT_STATIC struct CanSenderHandler can_sender_handler;
@@ -113,7 +114,7 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_ecu_version_mess
 
     payload->major = ECU_VERSION_MAJOR;
     payload->minor = ECU_VERSION_MINOR;
-    payload->patch = ECU_VERSION_MAJOR;
+    payload->patch = ECU_VERSION_PATCH;
 
     return CAN_SENDER_RC_OK;
 }
@@ -184,7 +185,13 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_ecu_libcan_versi
 EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_motor_temperature_message(struct CanSenderPrimaryMessage *message) {
     struct CanPrimaryMotortemperature *payload = &message->payload.motortemperature;
 
-    // TODO:adapt temperatures module to get motor temperatures
+    float temperatures[TEMPERATURES_NAME_COUNT] = { 0 };
+    EAGLETRT_API_UNUSED(temperatures_api_get(temperatures));
+
+    payload->temperature_fl = temperatures[TEMPERATURES_NAME_MOTOR1];
+    payload->temperature_fr = temperatures[TEMPERATURES_NAME_MOTOR2];
+    payload->temperature_rl = temperatures[TEMPERATURES_NAME_MOTOR3];
+    payload->temperature_rr = temperatures[TEMPERATURES_NAME_MOTOR4];
 
     return CAN_SENDER_RC_OK;
 }
@@ -201,7 +208,13 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_motor_temperatur
 EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_inverter_temperature_message(struct CanSenderPrimaryMessage *message) {
     struct CanPrimaryInvertertemperature *payload = &message->payload.invertertemperature;
 
-    // TODO:adapt temperatures module to get inverter temperatures
+    float temperatures[TEMPERATURES_NAME_COUNT] = { 0 };
+    EAGLETRT_API_UNUSED(temperatures_api_get(temperatures));
+
+    payload->temperature_fl = temperatures[TEMPERATURES_NAME_INVERTER1];
+    payload->temperature_fr = temperatures[TEMPERATURES_NAME_INVERTER2];
+    payload->temperature_rl = temperatures[TEMPERATURES_NAME_INVERTER3];
+    payload->temperature_rr = temperatures[TEMPERATURES_NAME_INVERTER4];
 
     return CAN_SENDER_RC_OK;
 }

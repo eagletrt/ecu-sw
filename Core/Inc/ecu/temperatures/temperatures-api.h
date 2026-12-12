@@ -30,4 +30,6 @@ enum TemperaturesReturnCode temperatures_api_update(enum TemperaturesName temper
  */
 enum TemperaturesReturnCode temperatures_api_periodically_send_temperatures(uint32_t tick);
 
+enum TemperaturesReturnCode temperatures_api_get(float temperatures[TEMPERATURES_NAME_COUNT]);
+
 #endif // TEMPERATURES_API_H

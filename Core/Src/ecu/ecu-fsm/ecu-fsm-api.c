@@ -1,5 +1,5 @@
 /*!
- * \file fsm.c
+ * \file ecu-fsm-api.c
  * \date 2026-10-24
  * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
@@ -8,21 +8,15 @@
 
 #include "ecu-fsm-api.h"
 
-#include "as-driver-api.h"
 #include "buzzer-api.h"
-#include "can-communication-api.h"
-#include "can-communication-router-api.h"
 #include "inverters-api.h"
 #include "logger-api.h"
 #include "pedals-api.h"
 #include "post-api.h"
-#include "raspberry-api.h"
 #include "vehicle-api.h"
 #include "can-primary.h"
-#include "identity-api.h"
 #include "shutdown-api.h"
 #include "tsac-api.h"
-#include "temperatures-api.h"
 #include "flashing-api.h"
 
 #include "eagletrt-fsm-api.h"
@@ -64,27 +58,7 @@ EAGLETRT_STATIC const char *prv_ecu_fsm_state_names[ECU_FSM_STATE_COUNT] = {
     "as_emergency_wait_ts_discharge",
 };
 
-EAGLETRT_STATIC void prv_periodically_send(enum CanPrimaryAsStatus as_status, enum CanPrimaryKrakenStatus kraken_status, uint32_t tick) {
-    identity_api_periodically_send_state(as_status, kraken_status, tick);
-    identity_api_periodically_send_version(tick);
-    identity_api_periodically_send_libcan_version(tick);
-    temperatures_api_periodically_send_temperatures(tick);
-    shutdown_api_periodically_send_voltages(tick);
-}
-
-EAGLETRT_STATIC void prv_drain_can_tx_buffers(void) {
-    can_communication_api_process_tx(CAN_COMMUNICATION_NETWORK_PRIMARY);
-    can_communication_api_process_tx(CAN_COMMUNICATION_NETWORK_SECONDARY);
-    can_communication_api_process_tx(CAN_COMMUNICATION_NETWORK_INVERTER);
-}
-
-EAGLETRT_STATIC void prv_drain_can_rx_buffers(void) {
-    can_communication_api_process_rx(CAN_COMMUNICATION_NETWORK_PRIMARY);
-    can_communication_api_process_rx(CAN_COMMUNICATION_NETWORK_SECONDARY);
-    can_communication_api_process_rx(CAN_COMMUNICATION_NETWORK_INVERTER);
-}
-
-EAGLETRT_STATIC void prv_step_inverters(void) {
+EAGLETRT_STATIC void prv_ecu_fsm_step_inverters(void) {
     switch (inverters_api_step()) {
         case INVERTERS_RC_OK:
             break;
@@ -205,35 +179,30 @@ EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum EcuFsmStateId state, struct
     }
 }
 
-EAGLETRT_STATIC void prv_log_and_periodical_can(enum EcuFsmStateId state, uint32_t tick) {
+EAGLETRT_STATIC void prv_ecu_fsm_log_and_update_info_on_state_change(void) {
     EAGLETRT_STATIC enum EcuFsmStateId last_logged = ECU_FSM_STATE_COUNT; // sentinel: nothing logged yet
+    const enum EcuFsmStateId state = ecu_fsm_api_get_state();
 
-    struct EcuFsmInfo *ecu_info = &ecu_fsm_handler.info;
-
-    prv_fsm_state_to_can_state(state, ecu_info);
     if (state != last_logged) {
-        identity_api_send_state(ecu_info->as_status, ecu_info->kraken_status);
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: entered %s state", prv_ecu_fsm_state_names[state]);
+        prv_fsm_state_to_can_state(state, &ecu_fsm_handler.info);
         last_logged = state;
     }
-    prv_periodically_send(ecu_info->as_status, ecu_info->kraken_status, tick);
 }
 
 /*!
  * \brief Init state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_init(void *data) {
-    prv_log_and_periodical_can(ECU_FSM_STATE_INIT, 0);
-
-    // convert state data into POST struct configuration
-    struct PostConfig *post_configuration = (struct PostConfig *)data;
+EAGLETRT_STATIC void prv_ecu_fsm_state_init(void *context) {
+    // interpret the memory pointed to by the context as a POST configuration
+    struct PostConfig *post_configuration = (struct PostConfig *)context;
 
     if (post_api_do_init(post_configuration) != POST_RC_OK) {
         // Error during POST initialization
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: POST failed. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_FATAL);
     } else {
         constexpr uint32_t frequency = 1000;
         constexpr float amplitude = 0.33F;
@@ -248,17 +217,10 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_init(void *data) {
 /*!
  * \brief Fatal state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_fatal(void *data) {
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL.");
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
-
-    // fatal state is a sink, no other operation should be made
-    prv_log_and_periodical_can(ECU_FSM_STATE_FATAL, fsm_data.tick);
+EAGLETRT_STATIC void prv_ecu_fsm_state_fatal(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
     // prevent the tractive system from being enabled in case of a fatal error
     shutdown_api_control_relay(false);
@@ -267,39 +229,34 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_fatal(void *data) {
 /*!
  * \brief Idle state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
     EAGLETRT_STATIC uint32_t tson_first_press_tick = 0;
 
     constexpr uint32_t ready_buzzer_duration = 1000;
 
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
+    uint32_t tick = ecu_fsm_handler.config.get_tick();
 
     if (flashing_api_is_flashing()) {
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FLASH);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_FLASH);
+        tson_first_press_tick = 0;
+        return;
     }
 
-    prv_log_and_periodical_can(ECU_FSM_STATE_IDLE, fsm_data.tick);
-
-    prv_drain_can_rx_buffers();
-
-    prv_step_inverters();
+    prv_ecu_fsm_step_inverters();
 
     // this logic does:
     // 1. If the TS ON button is pressed and this is the first time it is pressed, record the current tick.
     // 2. If the TS ON button is released, reset the recorded tick to 0.
     // 3. If the TS ON button has been pressed for more than 2 seconds, check if the voltage is lower than 60V. If it is, transition to the PRECHARGE state. If not, log an error and transition to the FATAL state
     if (vehicle_api_get_ts_on_button_pressed() && tson_first_press_tick == 0) {
-        tson_first_press_tick = fsm_data.tick;
+        tson_first_press_tick = tick;
     } else if (!vehicle_api_get_ts_on_button_pressed()) {
         tson_first_press_tick = 0;
-    } else if (fsm_data.tick - tson_first_press_tick > tson_required_press_time) {
+    } else if (tick - tson_first_press_tick > tson_required_press_time) {
         if (tsac_api_is_tsac_status_timeout()) {
             logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. TSAC status timeout!");
             shutdown_api_control_relay(false);
@@ -308,84 +265,59 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *data) {
             shutdown_api_control_relay(true);
             buzzer_api_set_duration(BUZZER_TYPE_ASSI, ready_buzzer_duration);
             buzzer_api_request(BUZZER_TYPE_ASSI);
-            fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE);
+            ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE);
         } else {
             logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. DC Link already >60V!");
-            fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
+            ecu_fsm_api_transition_to(ECU_FSM_STATE_FATAL);
         }
         tson_first_press_tick = 0;
     }
 
     tsac_api_periodically_require_tsac_status();
-
-    prv_drain_can_tx_buffers();
 }
 
 /*!
  * \brief Flash state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_flash(void *data) {
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
+EAGLETRT_STATIC void prv_ecu_fsm_state_flash(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
     if (flashing_api_is_timed_out()) {
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_IDLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_IDLE);
     }
-
-    prv_log_and_periodical_can(ECU_FSM_STATE_FLASH, fsm_data.tick);
-
-    prv_drain_can_rx_buffers();
 }
 
 /*!
  * \brief Pause state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_pause(void *data) {
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
-
-    prv_log_and_periodical_can(ECU_FSM_STATE_PAUSE, fsm_data.tick);
+EAGLETRT_STATIC void prv_ecu_fsm_state_pause(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief Manual wait TS precharge state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
     // If the inverters never all reach "drive" within this window, stop waiting and
     // unwind back toward idle instead of hanging.
     constexpr uint32_t precharge_timeout_ms = 10000;
     EAGLETRT_STATIC uint32_t enter_tick = 0;
     EAGLETRT_STATIC bool precharge_started = false;
 
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
+    uint32_t tick = ecu_fsm_handler.config.get_tick();
 
-    prv_log_and_periodical_can(ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE, fsm_data.tick);
-
-    prv_drain_can_rx_buffers();
-
-    prv_step_inverters();
+    prv_ecu_fsm_step_inverters();
 
     if (enter_tick == 0) {
-        enter_tick = fsm_data.tick;
+        enter_tick = tick;
     }
 
     enum CanPrimaryTsacMainboardStatus tsac_status = tsac_api_get_tsac_status();
@@ -401,20 +333,20 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *data) {
     if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge failed. TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (shutdown_api_get_state(SHUTDOWN_NAME_AFTER_ECU) != SHUTDOWN_STATE_CLOSED) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. Shutdown is open!");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON && tsac_api_get_voltage_higher_than_60v()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: Precharge completed. Moving to WAIT_DRIVER.");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_WAIT_DRIVER);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_WAIT_DRIVER);
     } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_FATAL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge failed. TSAC reported error!");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
-    } else if (fsm_data.tick - enter_tick > precharge_timeout_ms) {
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+    } else if (tick - enter_tick > precharge_timeout_ms) {
         // The precharge did not happen within the timeout: give up and unwind.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge outside timeout.");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_AIRN_CHECK ||
                tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_PRECHARGE_CHECK ||
                tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_AIRP_CHECK) {
@@ -426,7 +358,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *data) {
                (tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_IDLE ||
                 tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_INIT)) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge stopped by TSAC. Aborting.");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     }
 
     if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE) {
@@ -436,41 +368,32 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *data) {
     }
 
     tsac_api_periodically_require_tsac_status();
-
-    prv_drain_can_tx_buffers();
 }
 
 /*!
  * \brief AS off state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_off(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_off(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief Wait driver state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
     EAGLETRT_STATIC uint32_t tson_first_press_tick = 0;
     EAGLETRT_STATIC bool state_entered = false;
     EAGLETRT_STATIC bool ignore_button_until_release = false;
 
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
+    uint32_t tick = ecu_fsm_handler.config.get_tick();
 
-    prv_log_and_periodical_can(ECU_FSM_STATE_WAIT_DRIVER, fsm_data.tick);
-
-    prv_drain_can_rx_buffers();
-
-    prv_step_inverters();
+    prv_ecu_fsm_step_inverters();
 
     bool button_pressed = vehicle_api_get_ts_on_button_pressed();
     if (!state_entered) {
@@ -492,20 +415,20 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *data) {
     if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (button_active && !pedals_api_is_brake_pressed()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS ON pressed without pedal. Moving to TS DISCHARGE.");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (button_active && tson_first_press_tick == 0) {
-        tson_first_press_tick = fsm_data.tick;
+        tson_first_press_tick = tick;
     } else if (!button_active) {
         tson_first_press_tick = 0;
-    } else if (fsm_data.tick - tson_first_press_tick > tson_required_press_time && pedals_api_is_brake_pressed()) {
+    } else if (tick - tson_first_press_tick > tson_required_press_time && pedals_api_is_brake_pressed()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS ON and pedal pressed. Moving to INV ENABLE.");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE);
     }
 
     if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_WAIT_DRIVER /* TODO: whu? && next_state != ECU_FSM_STATE_WAIT_DRIVER */) {
@@ -515,76 +438,60 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *data) {
     }
 
     tsac_api_periodically_require_tsac_status();
-    prv_drain_can_tx_buffers();
 }
 
 /*!
  * \brief Manual wait TS discharge state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_discharge(void *data) {
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
+EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_discharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
-    prv_log_and_periodical_can(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, fsm_data.tick);
-
-    prv_drain_can_rx_buffers();
-
-    prv_step_inverters();
+    prv_ecu_fsm_step_inverters();
 
     // The logic here is:
     // 1. If the TSAC voltage is higher than 60 V and the status isn't timed out, log a success and transition to the IDLE state.
     // 2. If the TSAC status times out, log an error, open the shutdown relay and transition to the IDLE state.
     if (!tsac_api_get_voltage_higher_than_60v() && !tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS DISCHARGE completed. Moving to IDLE.");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_IDLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_IDLE);
     } else if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TS DISCHARGE failed. TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_IDLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_IDLE);
     }
 
     tsac_api_periodically_require_tsac_status();
-    prv_drain_can_tx_buffers();
 }
 
 /*!
  * \brief Manual wait inverters enable state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
     // If the inverters never all reach "drive" within this window, stop waiting and
     // unwind back toward idle instead of hanging.
     constexpr uint32_t inverter_enable_timeout_ms = 2000;
     EAGLETRT_STATIC uint32_t enter_tick = 0;
 
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
-
-    prv_log_and_periodical_can(ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE, fsm_data.tick);
+    uint32_t tick = ecu_fsm_handler.config.get_tick();
 
     // Latch the entry tick on the first cycle spent in this state.
     if (enter_tick == 0) {
-        enter_tick = fsm_data.tick;
+        enter_tick = tick;
     }
 
-    prv_drain_can_rx_buffers();
     // Keep commanding all four inverters toward their armed/drive state while we wait.
     inverters_api_arm(EPHORUS_WHEEL_FRONT_LEFT);
     inverters_api_arm(EPHORUS_WHEEL_FRONT_RIGHT);
     inverters_api_arm(EPHORUS_WHEEL_REAR_LEFT);
     inverters_api_arm(EPHORUS_WHEEL_REAR_RIGHT);
 
-    prv_step_inverters();
+    prv_ecu_fsm_step_inverters();
 
     // Decision order (first match wins):
     //   1. If the TSAC status times out, abort and disarm.
@@ -600,13 +507,13 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *data) {
     if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (inverters_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter comms timeout!");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (inverters_api_is_all_in_drive()) {
         // Request the R2D tone the first time we see full drive, then wait for the
         // buzzer poll to report DONE.
@@ -619,7 +526,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *data) {
             }
             case BUZZER_PLAY_STATE_DONE: {
                 logger_api_log(LOGGER_LEVEL_INFO, "FSM: INV ENABLE completed. Moving to DRIVING.");
-                fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_DRIVING);
+                ecu_fsm_api_transition_to(ECU_FSM_STATE_DRIVING);
                 break;
             }
             default: {
@@ -631,11 +538,11 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *data) {
         // The R2D tone had already started (we had reached drive) but the inverters
         // left drive before it finished: abort the enable.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverters left drive during enable!");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
-    } else if (fsm_data.tick - enter_tick > inverter_enable_timeout_ms) {
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+    } else if (tick - enter_tick > inverter_enable_timeout_ms) {
         // The inverters never reached drive within the timeout: give up and unwind.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter enable timeout. Aborting.");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     }
 
     // On any transition out, silence the R2D tone and re-arm the entry timer.
@@ -645,28 +552,17 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *data) {
     }
 
     tsac_api_periodically_require_tsac_status();
-
-    prv_drain_can_tx_buffers();
 }
 
 /*!
  * \brief Driving state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *data) {
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
+EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
-    prv_log_and_periodical_can(ECU_FSM_STATE_DRIVING, fsm_data.tick);
-
-    prv_drain_can_rx_buffers();
-
-    prv_step_inverters();
+    prv_ecu_fsm_step_inverters();
 
     // Logic is:
     // 1. If the TS ON button is pressed, abort and disarm.
@@ -678,29 +574,29 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *data) {
     // 7. If the shutdown relay is open, abort and disarm.
     // 8. Otherwise, read the requested torque from the pedals and command it to all four inverters.
     if (vehicle_api_get_ts_on_button_pressed()) {
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (inverters_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter comms timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (!inverters_api_is_all_in_drive()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Not all inverters in drive!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (pedals_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Pedal timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (shutdown_api_get_state(SHUTDOWN_NAME_AFTER_ECU) != SHUTDOWN_STATE_CLOSED) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Shutdown is open!");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else {
         float requested_torque = pedals_api_get_requested_throttle_torque();
         inverters_api_set_torque(EPHORUS_WHEEL_REAR_LEFT, requested_torque);
@@ -710,28 +606,17 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *data) {
     }
 
     tsac_api_periodically_require_tsac_status();
-
-    prv_drain_can_tx_buffers();
 }
 
 /*!
  * \brief Manual wait inverters disable state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_disable(void *data) {
-    if (data == NULL) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
-        return;
-    }
-    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
+EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_disable(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
-    prv_log_and_periodical_can(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, fsm_data.tick);
-
-    prv_drain_can_rx_buffers();
-
-    prv_step_inverters();
+    prv_ecu_fsm_step_inverters();
 
     // The logic here is:
     // 1. If any inverter is not in drive, log a success and move to the TS DISCHARGE state.
@@ -739,11 +624,11 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_disable(void *data) {
     // 3. Otherwise, command all four inverters to disarm.
     if (!inverters_api_is_all_in_drive()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: INV DISABLE completed. Moving to TS DISCHARGE.");
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (inverters_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter comms timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
+        ecu_fsm_api_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else {
         inverters_api_disarm(EPHORUS_WHEEL_FRONT_LEFT);
         inverters_api_disarm(EPHORUS_WHEEL_FRONT_RIGHT);
@@ -752,134 +637,132 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_disable(void *data) {
     }
 
     tsac_api_periodically_require_tsac_status();
-
-    prv_drain_can_tx_buffers();
 }
 
 /*!
  * \brief AS off wait TS precharge state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_off_wait_ts_precharge(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_off_wait_ts_precharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS ready state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS ready wait inverters enable state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready_wait_inv_enable(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready_wait_inv_enable(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS emergency state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS R2D state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_r2d(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_r2d(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS driving state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_driving(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_driving(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS finished state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS off wait TS discharge state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_off_wait_ts_discharge(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_off_wait_ts_discharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS ready wait inverters disable state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready_wait_inv_disable(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready_wait_inv_disable(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS finished wait inverters disable state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished_wait_inv_disable(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished_wait_inv_disable(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS finished wait TS discharge state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished_wait_ts_discharge(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished_wait_ts_discharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS emergency wait inverters disable state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency_wait_inv_disable(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency_wait_inv_disable(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief AS emergency wait TS discharge state routine
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency_wait_ts_discharge(void *data) {
-    EAGLETRT_API_UNUSED(data);
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency_wait_ts_discharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
  * \brief Start TS precharge transition function
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-void start_ts_precharge(void *data) {
-    EAGLETRT_API_UNUSED(data);
+void start_ts_precharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
     tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_ON);
 }
@@ -887,10 +770,10 @@ void start_ts_precharge(void *data) {
 /*!
  * \brief Start TS discharge transition function
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-void start_ts_discharge(void *data) {
-    EAGLETRT_API_UNUSED(data);
+void start_ts_discharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
     tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_OFF);
 }
@@ -898,10 +781,10 @@ void start_ts_discharge(void *data) {
 /*!
  * \brief Start inverters enable transition function
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-void start_inv_enable(void *data) {
-    EAGLETRT_API_UNUSED(data);
+void start_inv_enable(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
     inverters_api_arm(EPHORUS_WHEEL_FRONT_LEFT);
     inverters_api_arm(EPHORUS_WHEEL_FRONT_RIGHT);
@@ -916,10 +799,10 @@ void start_inv_enable(void *data) {
 /*!
  * \brief Start inverters disable transition function
  *
- * \param[in, out] data A pointer to some data
+ * \param[in, out] context The context
  */
-void start_inv_disable(void *data) {
-    EAGLETRT_API_UNUSED(data);
+void start_inv_disable(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
     inverters_api_disarm(EPHORUS_WHEEL_FRONT_LEFT);
     inverters_api_disarm(EPHORUS_WHEEL_FRONT_RIGHT);
@@ -927,14 +810,14 @@ void start_inv_disable(void *data) {
     inverters_api_disarm(EPHORUS_WHEEL_REAR_RIGHT);
 }
 
-void start_flashing(void *data) {
-    EAGLETRT_API_UNUSED(data);
+void start_flashing(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
     flashing_api_restart_watchdog();
 }
 
-void flashing_done(void *data) {
-    EAGLETRT_API_UNUSED(data);
+void flashing_done(void *context) {
+    EAGLETRT_API_UNUSED(context);
 
     flashing_api_set_flashing(false);
 }
@@ -962,6 +845,7 @@ EAGLETRT_STATIC const struct Transition idle_transitions[] = {
     { .to = ECU_FSM_STATE_IDLE, .function = NULL },
     { .to = ECU_FSM_STATE_FLASH, .function = start_flashing },
     { .to = ECU_FSM_STATE_PAUSE, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE, .function = start_ts_precharge },
     { .to = ECU_FSM_STATE_AS_OFF, .function = NULL },
 };
 
@@ -1331,7 +1215,13 @@ EAGLETRT_STATIC const struct State states[] = {
     },
 };
 
-enum EcuFsmReturnCode ecu_fsm_api_init(void) {
+enum EcuFsmReturnCode ecu_fsm_api_init(ecu_fsm_get_tick_callback get_tick) {
+    if (get_tick == NULL) {
+        return ECU_FSM_RC_NULL_POINTER;
+    }
+
+    ecu_fsm_handler.config.get_tick = get_tick;
+
     if (fsm_api_init(&ecu_fsm_handler.internal_handler, states, ECU_FSM_STATE_COUNT, ECU_FSM_STATE_INIT) != FSM_RC_OK) {
         return ECU_FSM_RC_ERROR;
     }
@@ -1340,7 +1230,17 @@ enum EcuFsmReturnCode ecu_fsm_api_init(void) {
 }
 
 enum EcuFsmReturnCode ecu_fsm_api_run(void *context) {
+    prv_ecu_fsm_log_and_update_info_on_state_change();
+
     if (fsm_api_run_state(&ecu_fsm_handler.internal_handler, context) != FSM_RC_OK) {
+        return ECU_FSM_RC_ERROR;
+    }
+
+    return ECU_FSM_RC_OK;
+}
+
+enum EcuFsmReturnCode ecu_fsm_api_transition_to(enum EcuFsmStateId state) {
+    if (fsm_api_transition_to(&ecu_fsm_handler.internal_handler, state) != FSM_RC_OK) {
         return ECU_FSM_RC_ERROR;
     }
 
