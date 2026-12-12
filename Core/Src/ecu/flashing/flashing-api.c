@@ -5,7 +5,9 @@
 
 EAGLETRT_STATIC struct FlashingHandler flashing_handler;
 
-EAGLETRT_STATIC void prv_flashing_on_timeout(void) {
+EAGLETRT_STATIC void prv_flashing_on_timeout(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
     flashing_handler.is_timed_out = true;
 }
 
@@ -20,7 +22,7 @@ enum FlashingReturnCode flashing_api_init(struct WatchdogHandler *watchdog_handl
     flashing_handler.system_reset = system_reset_callback;
 
     constexpr uint32_t flashing_watchdog_timeout = 500U;
-    watchdogs_api_init_watchdog(&flashing_handler.watchdog, flashing_watchdog_timeout, prv_flashing_on_timeout);
+    watchdogs_api_init_watchdog(&flashing_handler.watchdog, flashing_watchdog_timeout, prv_flashing_on_timeout, NULL);
 
     return FLASHING_RC_OK;
 }

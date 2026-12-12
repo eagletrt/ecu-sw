@@ -54,7 +54,7 @@ enum CanCommunicationNetwork {
     CAN_COMMUNICATION_NETWORK_PRIMARY,   /*!< Target the Primary CAN bus. */
     CAN_COMMUNICATION_NETWORK_SECONDARY, /*!< Target the Secondary CAN bus. */
     CAN_COMMUNICATION_NETWORK_INVERTER,  /*!< Target the Inverters CAN bus. */
-    CAN_COMMUNICATION_NETWORK_COUNT      /*!< Sentinel value used exclusively to verify network parameter validity. */
+    CAN_COMMUNICATION_NETWORK_COUNT,     /*!< Sentinel value used exclusively to verify network parameter validity. */
 };
 
 /*!

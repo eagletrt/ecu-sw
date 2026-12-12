@@ -6,7 +6,7 @@
  * \brief The FSM state routines, transition functions, the actual states and the transitions
  */
 
-#include "fsm.h"
+#include "ecu-fsm-api.h"
 
 #include "as-driver-api.h"
 #include "buzzer-api.h"
@@ -31,12 +31,12 @@
 /*!
  * \brief Static handler of the FSM
  */
-EAGLETRT_STATIC struct FSMHandler fsm_handler;
+EAGLETRT_STATIC struct EcuFsmHandler ecu_fsm_handler;
 
 /*!
  * \brief List of names of the various states
  */
-const char *state_names[STATE_COUNT] = {
+EAGLETRT_STATIC const char *prv_ecu_fsm_state_names[ECU_FSM_STATE_COUNT] = {
     "init",
     "fatal",
     "idle",
@@ -97,107 +97,107 @@ EAGLETRT_STATIC void prv_step_inverters(void) {
     }
 }
 
-EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum StateId state, enum CanPrimaryAsStatus *as_status, enum CanPrimaryKrakenStatus *kraken_status) {
+EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum EcuFsmStateId state, struct EcuFsmInfo *ecu_info) {
     switch (state) {
-        case STATE_INIT:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_INIT;
+        case ECU_FSM_STATE_INIT:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_INIT;
             break;
-        case STATE_FATAL:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_FATAL;
+        case ECU_FSM_STATE_FATAL:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_FATAL;
             break;
-        case STATE_IDLE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_IDLE;
+        case ECU_FSM_STATE_IDLE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_IDLE;
             break;
-        case STATE_FLASH:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF; // idle as by rules, no flash is mentioned
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_FLASH;
+        case ECU_FSM_STATE_FLASH:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF; // idle as by rules, no flash is mentioned
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_FLASH;
             break;
-        case STATE_PAUSE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF; // idle as by rules, no pause is mentioned
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_PAUSE;
+        case ECU_FSM_STATE_PAUSE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF; // idle as by rules, no pause is mentioned
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_PAUSE;
             break;
-        case STATE_MANUAL_WAIT_TS_PRECHARGE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_TS_PRECHARGE;
+        case ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_TS_PRECHARGE;
             break;
-        case STATE_AS_OFF:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF;
+        case ECU_FSM_STATE_AS_OFF:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF;
             break;
-        case STATE_WAIT_DRIVER:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_WAIT_DRIVER;
+        case ECU_FSM_STATE_WAIT_DRIVER:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_WAIT_DRIVER;
             break;
-        case STATE_MANUAL_WAIT_TS_DISCHARGE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_TS_DISCHARGE;
+        case ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_TS_DISCHARGE;
             break;
-        case STATE_MANUAL_WAIT_INV_ENABLE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_INV_ENABLE;
+        case ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_INV_ENABLE;
             break;
-        case STATE_DRIVING:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_DRIVING;
+        case ECU_FSM_STATE_DRIVING:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_DRIVING;
             break;
-        case STATE_MANUAL_WAIT_INV_DISABLE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_INV_DISABLE;
+        case ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_MANUAL_WAIT_INV_DISABLE;
             break;
-        case STATE_AS_OFF_WAIT_TS_PRECHARGE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF_WAIT_TS_PRECHARGE;
+        case ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF_WAIT_TS_PRECHARGE;
             break;
-        case STATE_AS_READY:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY;
+        case ECU_FSM_STATE_AS_READY:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY;
             break;
-        case STATE_AS_READY_WAIT_INV_ENABLE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY_WAIT_INV_ENABLE;
+        case ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY_WAIT_INV_ENABLE;
             break;
-        case STATE_AS_EMERGENCY:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY;
+        case ECU_FSM_STATE_AS_EMERGENCY:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY;
             break;
-        case STATE_AS_R2D:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_R2D;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_R2D;
+        case ECU_FSM_STATE_AS_R2D:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_R2D;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_R2D;
             break;
-        case STATE_AS_DRIVING:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_DRIVING;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_DRIVING;
+        case ECU_FSM_STATE_AS_DRIVING:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_DRIVING;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_DRIVING;
             break;
-        case STATE_AS_FINISHED:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED;
+        case ECU_FSM_STATE_AS_FINISHED:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED;
             break;
-        case STATE_AS_OFF_WAIT_TS_DISCHARGE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF_WAIT_TS_DISCHARGE;
+        case ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_OFF_WAIT_TS_DISCHARGE;
             break;
-        case STATE_AS_READY_WAIT_INV_DISABLE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY_WAIT_INV_DISABLE;
+        case ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_READY;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_READY_WAIT_INV_DISABLE;
             break;
-        case STATE_AS_FINISHED_WAIT_INV_DISABLE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED_WAIT_INV_DISABLE;
+        case ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED_WAIT_INV_DISABLE;
             break;
-        case STATE_AS_FINISHED_WAIT_TS_DISCHARGE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED_WAIT_TS_DISCHARGE;
+        case ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_FINISHED;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_FINISHED_WAIT_TS_DISCHARGE;
             break;
-        case STATE_AS_EMERGENCY_WAIT_INV_DISABLE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY_WAIT_INV_DISABLE;
+        case ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY_WAIT_INV_DISABLE;
             break;
-        case STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE:
-            *as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
-            *kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY_WAIT_TS_DISCHARGE;
+        case ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE:
+            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_EMERGENCY;
+            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_AS_EMERGENCY_WAIT_TS_DISCHARGE;
             break;
         default:
             logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Unknown state %d", state);
@@ -205,17 +205,18 @@ EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum StateId state, enum CanPrim
     }
 }
 
-EAGLETRT_STATIC void prv_log_and_periodical_can(enum StateId state, uint32_t tick) {
-    EAGLETRT_STATIC enum StateId last_logged = STATE_COUNT; // sentinel: nothing logged yet
-    enum CanPrimaryAsStatus as_status;
-    enum CanPrimaryKrakenStatus kraken_status;
-    prv_fsm_state_to_can_state(state, &as_status, &kraken_status);
+EAGLETRT_STATIC void prv_log_and_periodical_can(enum EcuFsmStateId state, uint32_t tick) {
+    EAGLETRT_STATIC enum EcuFsmStateId last_logged = ECU_FSM_STATE_COUNT; // sentinel: nothing logged yet
+
+    struct EcuFsmInfo *ecu_info = &ecu_fsm_handler.info;
+
+    prv_fsm_state_to_can_state(state, ecu_info);
     if (state != last_logged) {
-        identity_api_send_state(as_status, kraken_status);
-        logger_api_log(LOGGER_LEVEL_INFO, "FSM: entered %s state", state_names[state]);
+        identity_api_send_state(ecu_info->as_status, ecu_info->kraken_status);
+        logger_api_log(LOGGER_LEVEL_INFO, "FSM: entered %s state", prv_ecu_fsm_state_names[state]);
         last_logged = state;
     }
-    prv_periodically_send(as_status, kraken_status, tick);
+    prv_periodically_send(ecu_info->as_status, ecu_info->kraken_status, tick);
 }
 
 /*!
@@ -223,8 +224,8 @@ EAGLETRT_STATIC void prv_log_and_periodical_can(enum StateId state, uint32_t tic
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_init(void *data) {
-    prv_log_and_periodical_can(STATE_INIT, 0);
+EAGLETRT_STATIC void prv_ecu_fsm_state_init(void *data) {
+    prv_log_and_periodical_can(ECU_FSM_STATE_INIT, 0);
 
     // convert state data into POST struct configuration
     struct PostConfig *post_configuration = (struct PostConfig *)data;
@@ -232,7 +233,7 @@ void routine_init(void *data) {
     if (post_api_do_init(post_configuration) != POST_RC_OK) {
         // Error during POST initialization
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: POST failed. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
     } else {
         constexpr uint32_t frequency = 1000;
         constexpr float amplitude = 0.33F;
@@ -249,15 +250,15 @@ void routine_init(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_fatal(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_fatal(void *data) {
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL.");
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
     // fatal state is a sink, no other operation should be made
-    prv_log_and_periodical_can(STATE_FATAL, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_FATAL, fsm_data.tick);
 
     // prevent the tractive system from being enabled in case of a fatal error
     shutdown_api_control_relay(false);
@@ -268,23 +269,23 @@ void routine_fatal(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_idle(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *data) {
     EAGLETRT_STATIC uint32_t tson_first_press_tick = 0;
 
     constexpr uint32_t ready_buzzer_duration = 1000;
 
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
     if (flashing_api_is_flashing()) {
-        fsm_api_transition_to(&fsm_handler, STATE_FLASH);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FLASH);
     }
 
-    prv_log_and_periodical_can(STATE_IDLE, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_IDLE, fsm_data.tick);
 
     prv_drain_can_rx_buffers();
 
@@ -307,10 +308,10 @@ void routine_idle(void *data) {
             shutdown_api_control_relay(true);
             buzzer_api_set_duration(BUZZER_TYPE_ASSI, ready_buzzer_duration);
             buzzer_api_request(BUZZER_TYPE_ASSI);
-            fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_PRECHARGE);
+            fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE);
         } else {
             logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. DC Link already >60V!");
-            fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+            fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         }
         tson_first_press_tick = 0;
     }
@@ -325,19 +326,19 @@ void routine_idle(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_flash(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_flash(void *data) {
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
     if (flashing_api_is_timed_out()) {
-        fsm_api_transition_to(&fsm_handler, STATE_IDLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_IDLE);
     }
 
-    prv_log_and_periodical_can(STATE_FLASH, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_FLASH, fsm_data.tick);
 
     prv_drain_can_rx_buffers();
 }
@@ -347,15 +348,15 @@ void routine_flash(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_pause(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_pause(void *data) {
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
-    prv_log_and_periodical_can(STATE_PAUSE, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_PAUSE, fsm_data.tick);
 }
 
 /*!
@@ -363,7 +364,7 @@ void routine_pause(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_manual_wait_ts_precharge(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *data) {
     // If the inverters never all reach "drive" within this window, stop waiting and
     // unwind back toward idle instead of hanging.
     constexpr uint32_t precharge_timeout_ms = 10000;
@@ -372,12 +373,12 @@ void routine_manual_wait_ts_precharge(void *data) {
 
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
-    prv_log_and_periodical_can(STATE_MANUAL_WAIT_TS_PRECHARGE, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE, fsm_data.tick);
 
     prv_drain_can_rx_buffers();
 
@@ -400,20 +401,20 @@ void routine_manual_wait_ts_precharge(void *data) {
     if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge failed. TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (shutdown_api_get_state(SHUTDOWN_NAME_AFTER_ECU) != SHUTDOWN_STATE_CLOSED) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. Shutdown is open!");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON && tsac_api_get_voltage_higher_than_60v()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: Precharge completed. Moving to WAIT_DRIVER.");
-        fsm_api_transition_to(&fsm_handler, STATE_WAIT_DRIVER);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_WAIT_DRIVER);
     } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_FATAL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge failed. TSAC reported error!");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (fsm_data.tick - enter_tick > precharge_timeout_ms) {
         // The precharge did not happen within the timeout: give up and unwind.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge outside timeout.");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_AIRN_CHECK ||
                tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_PRECHARGE_CHECK ||
                tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_AIRP_CHECK) {
@@ -425,10 +426,10 @@ void routine_manual_wait_ts_precharge(void *data) {
                (tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_IDLE ||
                 tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_INIT)) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge stopped by TSAC. Aborting.");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     }
 
-    if (fsm_handler.requested_state != STATE_MANUAL_WAIT_TS_PRECHARGE) {
+    if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE) {
         buzzer_api_reset(BUZZER_TYPE_R2D);
         enter_tick = 0;
         precharge_started = false;
@@ -444,7 +445,7 @@ void routine_manual_wait_ts_precharge(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_off(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_off(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -453,19 +454,19 @@ void routine_as_off(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_wait_driver(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *data) {
     EAGLETRT_STATIC uint32_t tson_first_press_tick = 0;
     EAGLETRT_STATIC bool state_entered = false;
     EAGLETRT_STATIC bool ignore_button_until_release = false;
 
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
-    prv_log_and_periodical_can(STATE_WAIT_DRIVER, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_WAIT_DRIVER, fsm_data.tick);
 
     prv_drain_can_rx_buffers();
 
@@ -491,23 +492,23 @@ void routine_wait_driver(void *data) {
     if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (button_active && !pedals_api_is_brake_pressed()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS ON pressed without pedal. Moving to TS DISCHARGE.");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (button_active && tson_first_press_tick == 0) {
         tson_first_press_tick = fsm_data.tick;
     } else if (!button_active) {
         tson_first_press_tick = 0;
     } else if (fsm_data.tick - tson_first_press_tick > tson_required_press_time && pedals_api_is_brake_pressed()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS ON and pedal pressed. Moving to INV ENABLE.");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_ENABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE);
     }
 
-    if (fsm_handler.requested_state != STATE_WAIT_DRIVER /* TODO: whu? && next_state != STATE_WAIT_DRIVER */) {
+    if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_WAIT_DRIVER /* TODO: whu? && next_state != ECU_FSM_STATE_WAIT_DRIVER */) {
         tson_first_press_tick = 0;
         state_entered = false;
         ignore_button_until_release = false;
@@ -522,15 +523,15 @@ void routine_wait_driver(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_manual_wait_ts_discharge(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_discharge(void *data) {
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
-    prv_log_and_periodical_can(STATE_MANUAL_WAIT_TS_DISCHARGE, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, fsm_data.tick);
 
     prv_drain_can_rx_buffers();
 
@@ -541,11 +542,11 @@ void routine_manual_wait_ts_discharge(void *data) {
     // 2. If the TSAC status times out, log an error, open the shutdown relay and transition to the IDLE state.
     if (!tsac_api_get_voltage_higher_than_60v() && !tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS DISCHARGE completed. Moving to IDLE.");
-        fsm_api_transition_to(&fsm_handler, STATE_IDLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_IDLE);
     } else if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TS DISCHARGE failed. TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_IDLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_IDLE);
     }
 
     tsac_api_periodically_require_tsac_status();
@@ -557,7 +558,7 @@ void routine_manual_wait_ts_discharge(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_manual_wait_inv_enable(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *data) {
     // If the inverters never all reach "drive" within this window, stop waiting and
     // unwind back toward idle instead of hanging.
     constexpr uint32_t inverter_enable_timeout_ms = 2000;
@@ -565,11 +566,11 @@ void routine_manual_wait_inv_enable(void *data) {
 
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
-    prv_log_and_periodical_can(STATE_MANUAL_WAIT_INV_ENABLE, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE, fsm_data.tick);
 
     // Latch the entry tick on the first cycle spent in this state.
     if (enter_tick == 0) {
@@ -599,13 +600,13 @@ void routine_manual_wait_inv_enable(void *data) {
     if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (inverters_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter comms timeout!");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (inverters_api_is_all_in_drive()) {
         // Request the R2D tone the first time we see full drive, then wait for the
         // buzzer poll to report DONE.
@@ -618,7 +619,7 @@ void routine_manual_wait_inv_enable(void *data) {
             }
             case BUZZER_PLAY_STATE_DONE: {
                 logger_api_log(LOGGER_LEVEL_INFO, "FSM: INV ENABLE completed. Moving to DRIVING.");
-                fsm_api_transition_to(&fsm_handler, STATE_DRIVING);
+                fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_DRIVING);
                 break;
             }
             default: {
@@ -630,15 +631,15 @@ void routine_manual_wait_inv_enable(void *data) {
         // The R2D tone had already started (we had reached drive) but the inverters
         // left drive before it finished: abort the enable.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverters left drive during enable!");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (fsm_data.tick - enter_tick > inverter_enable_timeout_ms) {
         // The inverters never reached drive within the timeout: give up and unwind.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter enable timeout. Aborting.");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     }
 
     // On any transition out, silence the R2D tone and re-arm the entry timer.
-    if (fsm_handler.requested_state != STATE_MANUAL_WAIT_INV_ENABLE) {
+    if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE) {
         buzzer_api_reset(BUZZER_TYPE_R2D);
         enter_tick = 0;
     }
@@ -653,15 +654,15 @@ void routine_manual_wait_inv_enable(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_driving(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *data) {
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
-    prv_log_and_periodical_can(STATE_DRIVING, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_DRIVING, fsm_data.tick);
 
     prv_drain_can_rx_buffers();
 
@@ -677,29 +678,29 @@ void routine_driving(void *data) {
     // 7. If the shutdown relay is open, abort and disarm.
     // 8. Otherwise, read the requested torque from the pedals and command it to all four inverters.
     if (vehicle_api_get_ts_on_button_pressed()) {
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (inverters_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter comms timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (!inverters_api_is_all_in_drive()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Not all inverters in drive!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (pedals_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Pedal timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (shutdown_api_get_state(SHUTDOWN_NAME_AFTER_ECU) != SHUTDOWN_STATE_CLOSED) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Shutdown is open!");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_INV_DISABLE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else {
         float requested_torque = pedals_api_get_requested_throttle_torque();
         inverters_api_set_torque(EPHORUS_WHEEL_REAR_LEFT, requested_torque);
@@ -718,15 +719,15 @@ void routine_driving(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_manual_wait_inv_disable(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_disable(void *data) {
     if (data == NULL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: State data is NULL. Going to FATAL");
-        fsm_api_transition_to(&fsm_handler, STATE_FATAL);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_FATAL);
         return;
     }
-    struct FsmData fsm_data = *(struct FsmData *)data;
+    struct EcuFsmData fsm_data = *(struct EcuFsmData *)data;
 
-    prv_log_and_periodical_can(STATE_MANUAL_WAIT_INV_DISABLE, fsm_data.tick);
+    prv_log_and_periodical_can(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, fsm_data.tick);
 
     prv_drain_can_rx_buffers();
 
@@ -738,11 +739,11 @@ void routine_manual_wait_inv_disable(void *data) {
     // 3. Otherwise, command all four inverters to disarm.
     if (!inverters_api_is_all_in_drive()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: INV DISABLE completed. Moving to TS DISCHARGE.");
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else if (inverters_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter comms timeout!");
         shutdown_api_control_relay(false);
-        fsm_api_transition_to(&fsm_handler, STATE_MANUAL_WAIT_TS_DISCHARGE);
+        fsm_api_transition_to(&ecu_fsm_handler.internal_handler, ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
     } else {
         inverters_api_disarm(EPHORUS_WHEEL_FRONT_LEFT);
         inverters_api_disarm(EPHORUS_WHEEL_FRONT_RIGHT);
@@ -760,7 +761,7 @@ void routine_manual_wait_inv_disable(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_off_wait_ts_precharge(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_off_wait_ts_precharge(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -769,7 +770,7 @@ void routine_as_off_wait_ts_precharge(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_ready(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -778,7 +779,7 @@ void routine_as_ready(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_ready_wait_inv_enable(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready_wait_inv_enable(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -787,7 +788,7 @@ void routine_as_ready_wait_inv_enable(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_emergency(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -796,7 +797,7 @@ void routine_as_emergency(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_r2d(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_r2d(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -805,7 +806,7 @@ void routine_as_r2d(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_driving(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_driving(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -814,7 +815,7 @@ void routine_as_driving(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_finished(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -823,7 +824,7 @@ void routine_as_finished(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_off_wait_ts_discharge(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_off_wait_ts_discharge(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -832,7 +833,7 @@ void routine_as_off_wait_ts_discharge(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_ready_wait_inv_disable(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_ready_wait_inv_disable(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -841,7 +842,7 @@ void routine_as_ready_wait_inv_disable(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_finished_wait_inv_disable(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished_wait_inv_disable(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -850,7 +851,7 @@ void routine_as_finished_wait_inv_disable(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_finished_wait_ts_discharge(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_finished_wait_ts_discharge(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -859,7 +860,7 @@ void routine_as_finished_wait_ts_discharge(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_emergency_wait_inv_disable(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency_wait_inv_disable(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -868,7 +869,7 @@ void routine_as_emergency_wait_inv_disable(void *data) {
  *
  * \param[in, out] data A pointer to some data
  */
-void routine_as_emergency_wait_ts_discharge(void *data) {
+EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency_wait_ts_discharge(void *data) {
     EAGLETRT_API_UNUSED(data);
 }
 
@@ -941,400 +942,415 @@ void flashing_done(void *data) {
 /*!
  * \brief List of the possible transitions from init
  */
-struct Transition init_transitions[] = {
-    { .to = STATE_IDLE, .function = NULL },
-    { .to = STATE_FATAL, .function = NULL },
+EAGLETRT_STATIC const struct Transition init_transitions[] = {
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
+    { .to = ECU_FSM_STATE_FATAL, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from fatal
  */
-struct Transition fatal_transitions[] = {
-    { .to = STATE_FATAL, .function = NULL },
+EAGLETRT_STATIC const struct Transition fatal_transitions[] = {
+    { .to = ECU_FSM_STATE_FATAL, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from idle
  */
-struct Transition idle_transitions[] = {
-    { .to = STATE_FATAL, .function = NULL },
-    { .to = STATE_IDLE, .function = NULL },
-    { .to = STATE_FLASH, .function = start_flashing },
-    { .to = STATE_PAUSE, .function = NULL },
-    { .to = STATE_MANUAL_WAIT_TS_PRECHARGE, .function = start_ts_precharge },
-    { .to = STATE_AS_OFF, .function = NULL },
+EAGLETRT_STATIC const struct Transition idle_transitions[] = {
+    { .to = ECU_FSM_STATE_FATAL, .function = NULL },
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
+    { .to = ECU_FSM_STATE_FLASH, .function = start_flashing },
+    { .to = ECU_FSM_STATE_PAUSE, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_OFF, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from flash
  */
-struct Transition flash_transitions[] = {
-    { .to = STATE_IDLE, .function = flashing_done },
-    { .to = STATE_FLASH, .function = NULL },
+EAGLETRT_STATIC const struct Transition flash_transitions[] = {
+    { .to = ECU_FSM_STATE_IDLE, .function = flashing_done },
+    { .to = ECU_FSM_STATE_FLASH, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from pause
  */
-struct Transition pause_transitions[] = {
-    { .to = STATE_IDLE, .function = NULL },
-    { .to = STATE_PAUSE, .function = NULL },
+EAGLETRT_STATIC const struct Transition pause_transitions[] = {
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
+    { .to = ECU_FSM_STATE_PAUSE, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from manual wait TS precharge
  */
-struct Transition manual_wait_ts_precharge_transitions[] = {
-    { .to = STATE_MANUAL_WAIT_TS_PRECHARGE, .function = NULL },
-    { .to = STATE_WAIT_DRIVER, .function = NULL },
-    { .to = STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+EAGLETRT_STATIC const struct Transition manual_wait_ts_precharge_transitions[] = {
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE, .function = NULL },
+    { .to = ECU_FSM_STATE_WAIT_DRIVER, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
 };
 
 /*!
  * \brief List of the possible transitions from AS off
  */
-struct Transition as_off_transitions[] = {
-    { .to = STATE_IDLE, .function = NULL },
-    { .to = STATE_FATAL, .function = NULL },
-    { .to = STATE_AS_OFF, .function = NULL },
-    { .to = STATE_AS_OFF_WAIT_TS_PRECHARGE, .function = start_ts_precharge },
+EAGLETRT_STATIC const struct Transition as_off_transitions[] = {
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
+    { .to = ECU_FSM_STATE_FATAL, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_OFF, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE, .function = start_ts_precharge },
 };
 
 /*!
  * \brief List of the possible transitions from wait driver
  */
-struct Transition wait_driver_transitions[] = {
-    { .to = STATE_WAIT_DRIVER, .function = NULL },
-    { .to = STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
-    { .to = STATE_MANUAL_WAIT_INV_ENABLE, .function = start_inv_enable },
+EAGLETRT_STATIC const struct Transition wait_driver_transitions[] = {
+    { .to = ECU_FSM_STATE_WAIT_DRIVER, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE, .function = start_inv_enable },
 };
 
 /*!
  * \brief List of the possible transitions from manual wait TS discharge
  */
-struct Transition manual_wait_ts_discharge_transitions[] = {
-    { .to = STATE_IDLE, .function = NULL },
-    { .to = STATE_MANUAL_WAIT_TS_DISCHARGE, .function = NULL },
+EAGLETRT_STATIC const struct Transition manual_wait_ts_discharge_transitions[] = {
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from manual wait inverters enable
  */
-struct Transition manual_wait_inv_enable_transitions[] = {
-    { .to = STATE_MANUAL_WAIT_INV_ENABLE, .function = NULL },
-    { .to = STATE_DRIVING, .function = NULL },
-    { .to = STATE_MANUAL_WAIT_INV_DISABLE, .function = start_inv_disable },
+EAGLETRT_STATIC const struct Transition manual_wait_inv_enable_transitions[] = {
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE, .function = NULL },
+    { .to = ECU_FSM_STATE_DRIVING, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, .function = start_inv_disable },
 };
 
 /*!
  * \brief List of the possible transitions from driving
  */
-struct Transition driving_transitions[] = {
-    { .to = STATE_DRIVING, .function = NULL },
-    { .to = STATE_MANUAL_WAIT_INV_DISABLE, .function = start_inv_disable },
+EAGLETRT_STATIC const struct Transition driving_transitions[] = {
+    { .to = ECU_FSM_STATE_DRIVING, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, .function = start_inv_disable },
 };
 
 /*!
  * \brief List of the possible transitions from manual wait inverters disable
  */
-struct Transition manual_wait_inv_disable_transitions[] = {
-    { .to = STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
-    { .to = STATE_MANUAL_WAIT_INV_DISABLE, .function = NULL },
+EAGLETRT_STATIC const struct Transition manual_wait_inv_disable_transitions[] = {
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from AS off wait TS precharge
  */
-struct Transition as_off_wait_ts_precharge_transitions[] = {
-    { .to = STATE_AS_OFF_WAIT_TS_PRECHARGE, .function = NULL },
-    { .to = STATE_AS_READY, .function = NULL },
-    { .to = STATE_AS_OFF_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+EAGLETRT_STATIC const struct Transition as_off_wait_ts_precharge_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_READY, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
 };
 
 /*!
  * \brief List of the possible transitions from AS ready
  */
-struct Transition as_ready_transitions[] = {
-    { .to = STATE_AS_READY, .function = NULL },
-    { .to = STATE_AS_READY_WAIT_INV_ENABLE, .function = start_inv_enable },
-    { .to = STATE_AS_EMERGENCY, .function = NULL },
+EAGLETRT_STATIC const struct Transition as_ready_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_READY, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE, .function = start_inv_enable },
+    { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from AS ready wait inverters enable
  */
-struct Transition as_ready_wait_inv_enable_transitions[] = {
-    { .to = STATE_AS_READY_WAIT_INV_ENABLE, .function = NULL },
-    { .to = STATE_AS_R2D, .function = NULL },
-    { .to = STATE_AS_READY_WAIT_INV_DISABLE, .function = start_inv_disable },
+EAGLETRT_STATIC const struct Transition as_ready_wait_inv_enable_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_R2D, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE, .function = start_inv_disable },
 };
 
 /*!
  * \brief List of the possible transitions from AS emergency
  */
-struct Transition as_emergency_transitions[] = {
-    { .to = STATE_AS_EMERGENCY, .function = NULL },
-    { .to = STATE_AS_EMERGENCY_WAIT_INV_DISABLE, .function = start_inv_disable },
+EAGLETRT_STATIC const struct Transition as_emergency_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE, .function = start_inv_disable },
 };
 
 /*!
  * \brief List of the possible transitions from AS R2D
  */
-struct Transition as_r2d_transitions[] = {
-    { .to = STATE_AS_EMERGENCY, .function = NULL },
-    { .to = STATE_AS_DRIVING, .function = NULL },
+EAGLETRT_STATIC const struct Transition as_r2d_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_DRIVING, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from AS driving
  */
-struct Transition as_driving_transitions[] = {
-    { .to = STATE_AS_DRIVING, .function = NULL },
-    { .to = STATE_AS_EMERGENCY, .function = NULL },
-    { .to = STATE_AS_FINISHED, .function = NULL },
+EAGLETRT_STATIC const struct Transition as_driving_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_DRIVING, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_FINISHED, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from AS finished
  */
-struct Transition as_finished_transitions[] = {
-    { .to = STATE_AS_FINISHED, .function = NULL },
-    { .to = STATE_AS_FINISHED_WAIT_INV_DISABLE, .function = start_inv_disable },
+EAGLETRT_STATIC const struct Transition as_finished_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_FINISHED, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE, .function = start_inv_disable },
 };
 
 /*!
  * \brief List of the possible transitions from AS off
  */
-struct Transition as_off_wait_ts_discharge_transitions[] = {
-    { .to = STATE_AS_OFF, .function = NULL },
-    { .to = STATE_AS_OFF_WAIT_TS_DISCHARGE, .function = NULL },
+EAGLETRT_STATIC const struct Transition as_off_wait_ts_discharge_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_OFF, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from AS ready wait inverters disable
  */
-struct Transition as_ready_wait_inv_disable_transitions[] = {
-    { .to = STATE_AS_EMERGENCY, .function = NULL },
-    { .to = STATE_AS_READY_WAIT_INV_DISABLE, .function = NULL },
+EAGLETRT_STATIC const struct Transition as_ready_wait_inv_disable_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from AS finished wait inverters disable
  */
-struct Transition as_finished_wait_inv_disable_transitions[] = {
-    { .to = STATE_AS_FINISHED_WAIT_INV_DISABLE, .function = NULL },
-    { .to = STATE_AS_FINISHED_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+EAGLETRT_STATIC const struct Transition as_finished_wait_inv_disable_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
 };
 
 /*!
  * \brief List of the possible transitions from AS finished wait TS discharge
  */
-struct Transition as_finished_wait_ts_discharge_transitions[] = {
-    { .to = STATE_AS_FINISHED, .function = NULL },
-    { .to = STATE_AS_FINISHED_WAIT_TS_DISCHARGE, .function = NULL },
+EAGLETRT_STATIC const struct Transition as_finished_wait_ts_discharge_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_FINISHED, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from AS emergency wait inverters disable
  */
-struct Transition as_emergency_wait_inv_disable_transitions[] = {
-    { .to = STATE_AS_EMERGENCY_WAIT_INV_DISABLE, .function = NULL },
-    { .to = STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+EAGLETRT_STATIC const struct Transition as_emergency_wait_inv_disable_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
 };
 
 /*!
  * \brief List of the possible transitions from AS emergency wait TS discharge
  */
-struct Transition as_emergency_wait_ts_discharge_transitions[] = {
-    { .to = STATE_AS_EMERGENCY, .function = NULL },
-    { .to = STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE, .function = NULL },
+EAGLETRT_STATIC const struct Transition as_emergency_wait_ts_discharge_transitions[] = {
+    { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
+    { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE, .function = NULL },
 };
 
 /*!
  * \brief List of all the states and information about each of them
  */
-const struct State states[] = {
-    [STATE_INIT] = {
-        .id = STATE_INIT,
-        .function = routine_init,
-        .next_default = STATE_IDLE,
+EAGLETRT_STATIC const struct State states[] = {
+    [ECU_FSM_STATE_INIT] = {
+        .id = ECU_FSM_STATE_INIT,
+        .function = prv_ecu_fsm_state_init,
+        .next_default = ECU_FSM_STATE_IDLE,
         .transitions = init_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(init_transitions),
     },
-    [STATE_FATAL] = {
-        .id = STATE_FATAL,
-        .function = routine_fatal,
-        .next_default = STATE_FATAL,
+    [ECU_FSM_STATE_FATAL] = {
+        .id = ECU_FSM_STATE_FATAL,
+        .function = prv_ecu_fsm_state_fatal,
+        .next_default = ECU_FSM_STATE_FATAL,
         .transitions = fatal_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(fatal_transitions),
     },
-    [STATE_IDLE] = {
-        .id = STATE_IDLE,
-        .function = routine_idle,
-        .next_default = STATE_IDLE,
+    [ECU_FSM_STATE_IDLE] = {
+        .id = ECU_FSM_STATE_IDLE,
+        .function = prv_ecu_fsm_state_idle,
+        .next_default = ECU_FSM_STATE_IDLE,
         .transitions = idle_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(idle_transitions),
     },
-    [STATE_FLASH] = {
-        .id = STATE_FLASH,
-        .function = routine_flash,
-        .next_default = STATE_IDLE,
+    [ECU_FSM_STATE_FLASH] = {
+        .id = ECU_FSM_STATE_FLASH,
+        .function = prv_ecu_fsm_state_flash,
+        .next_default = ECU_FSM_STATE_IDLE,
         .transitions = flash_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(flash_transitions),
     },
-    [STATE_PAUSE] = {
-        .id = STATE_PAUSE,
-        .function = routine_pause,
-        .next_default = STATE_IDLE,
+    [ECU_FSM_STATE_PAUSE] = {
+        .id = ECU_FSM_STATE_PAUSE,
+        .function = prv_ecu_fsm_state_pause,
+        .next_default = ECU_FSM_STATE_IDLE,
         .transitions = pause_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(pause_transitions),
     },
-    [STATE_MANUAL_WAIT_TS_PRECHARGE] = {
-        .id = STATE_MANUAL_WAIT_TS_PRECHARGE,
-        .function = routine_manual_wait_ts_precharge,
-        .next_default = STATE_MANUAL_WAIT_TS_PRECHARGE,
+    [ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE] = {
+        .id = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE,
+        .function = prv_ecu_fsm_state_manual_wait_ts_precharge,
+        .next_default = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE,
         .transitions = manual_wait_ts_precharge_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(manual_wait_ts_precharge_transitions),
     },
-    [STATE_AS_OFF] = {
-        .id = STATE_AS_OFF,
-        .function = routine_as_off,
-        .next_default = STATE_AS_OFF,
+    [ECU_FSM_STATE_AS_OFF] = {
+        .id = ECU_FSM_STATE_AS_OFF,
+        .function = prv_ecu_fsm_state_as_off,
+        .next_default = ECU_FSM_STATE_AS_OFF,
         .transitions = as_off_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_off_transitions),
     },
-    [STATE_WAIT_DRIVER] = {
-        .id = STATE_WAIT_DRIVER,
-        .function = routine_wait_driver,
-        .next_default = STATE_WAIT_DRIVER,
+    [ECU_FSM_STATE_WAIT_DRIVER] = {
+        .id = ECU_FSM_STATE_WAIT_DRIVER,
+        .function = prv_ecu_fsm_state_wait_driver,
+        .next_default = ECU_FSM_STATE_WAIT_DRIVER,
         .transitions = wait_driver_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(wait_driver_transitions),
     },
-    [STATE_MANUAL_WAIT_TS_DISCHARGE] = {
-        .id = STATE_MANUAL_WAIT_TS_DISCHARGE,
-        .function = routine_manual_wait_ts_discharge,
-        .next_default = STATE_MANUAL_WAIT_TS_DISCHARGE,
+    [ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE] = {
+        .id = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE,
+        .function = prv_ecu_fsm_state_manual_wait_ts_discharge,
+        .next_default = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE,
         .transitions = manual_wait_ts_discharge_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(manual_wait_ts_discharge_transitions),
     },
-    [STATE_MANUAL_WAIT_INV_ENABLE] = {
-        .id = STATE_MANUAL_WAIT_INV_ENABLE,
-        .function = routine_manual_wait_inv_enable,
-        .next_default = STATE_MANUAL_WAIT_INV_ENABLE,
+    [ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE] = {
+        .id = ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE,
+        .function = prv_ecu_fsm_state_manual_wait_inv_enable,
+        .next_default = ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE,
         .transitions = manual_wait_inv_enable_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(manual_wait_inv_enable_transitions),
     },
-    [STATE_DRIVING] = {
-        .id = STATE_DRIVING,
-        .function = routine_driving,
-        .next_default = STATE_DRIVING,
+    [ECU_FSM_STATE_DRIVING] = {
+        .id = ECU_FSM_STATE_DRIVING,
+        .function = prv_ecu_fsm_state_driving,
+        .next_default = ECU_FSM_STATE_DRIVING,
         .transitions = driving_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(driving_transitions),
     },
-    [STATE_MANUAL_WAIT_INV_DISABLE] = {
-        .id = STATE_MANUAL_WAIT_INV_DISABLE,
-        .function = routine_manual_wait_inv_disable,
-        .next_default = STATE_MANUAL_WAIT_INV_DISABLE,
+    [ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE] = {
+        .id = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE,
+        .function = prv_ecu_fsm_state_manual_wait_inv_disable,
+        .next_default = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE,
         .transitions = manual_wait_inv_disable_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(manual_wait_inv_disable_transitions),
     },
-    [STATE_AS_OFF_WAIT_TS_PRECHARGE] = {
-        .id = STATE_AS_OFF_WAIT_TS_PRECHARGE,
-        .function = routine_as_off_wait_ts_precharge,
-        .next_default = STATE_AS_OFF_WAIT_TS_PRECHARGE,
+    [ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE] = {
+        .id = ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE,
+        .function = prv_ecu_fsm_state_as_off_wait_ts_precharge,
+        .next_default = ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE,
         .transitions = as_off_wait_ts_precharge_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_off_wait_ts_precharge_transitions),
     },
-    [STATE_AS_READY] = {
-        .id = STATE_AS_READY,
-        .function = routine_as_ready,
-        .next_default = STATE_AS_READY,
+    [ECU_FSM_STATE_AS_READY] = {
+        .id = ECU_FSM_STATE_AS_READY,
+        .function = prv_ecu_fsm_state_as_ready,
+        .next_default = ECU_FSM_STATE_AS_READY,
         .transitions = as_ready_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_ready_transitions),
     },
-    [STATE_AS_READY_WAIT_INV_ENABLE] = {
-        .id = STATE_AS_READY_WAIT_INV_ENABLE,
-        .function = routine_as_ready_wait_inv_enable,
-        .next_default = STATE_AS_READY_WAIT_INV_ENABLE,
+    [ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE] = {
+        .id = ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE,
+        .function = prv_ecu_fsm_state_as_ready_wait_inv_enable,
+        .next_default = ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE,
         .transitions = as_ready_wait_inv_enable_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_ready_wait_inv_enable_transitions),
     },
-    [STATE_AS_EMERGENCY] = {
-        .id = STATE_AS_EMERGENCY,
-        .function = routine_as_emergency,
-        .next_default = STATE_AS_EMERGENCY,
+    [ECU_FSM_STATE_AS_EMERGENCY] = {
+        .id = ECU_FSM_STATE_AS_EMERGENCY,
+        .function = prv_ecu_fsm_state_as_emergency,
+        .next_default = ECU_FSM_STATE_AS_EMERGENCY,
         .transitions = as_emergency_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_emergency_transitions),
     },
-    [STATE_AS_R2D] = {
-        .id = STATE_AS_R2D,
-        .function = routine_as_r2d,
-        .next_default = STATE_AS_DRIVING,
+    [ECU_FSM_STATE_AS_R2D] = {
+        .id = ECU_FSM_STATE_AS_R2D,
+        .function = prv_ecu_fsm_state_as_r2d,
+        .next_default = ECU_FSM_STATE_AS_DRIVING,
         .transitions = as_r2d_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_r2d_transitions),
     },
-    [STATE_AS_DRIVING] = {
-        .id = STATE_AS_DRIVING,
-        .function = routine_as_driving,
-        .next_default = STATE_AS_DRIVING,
+    [ECU_FSM_STATE_AS_DRIVING] = {
+        .id = ECU_FSM_STATE_AS_DRIVING,
+        .function = prv_ecu_fsm_state_as_driving,
+        .next_default = ECU_FSM_STATE_AS_DRIVING,
         .transitions = as_driving_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_driving_transitions),
     },
-    [STATE_AS_FINISHED] = {
-        .id = STATE_AS_FINISHED,
-        .function = routine_as_finished,
-        .next_default = STATE_AS_FINISHED,
+    [ECU_FSM_STATE_AS_FINISHED] = {
+        .id = ECU_FSM_STATE_AS_FINISHED,
+        .function = prv_ecu_fsm_state_as_finished,
+        .next_default = ECU_FSM_STATE_AS_FINISHED,
         .transitions = as_finished_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_finished_transitions),
     },
-    [STATE_AS_OFF_WAIT_TS_DISCHARGE] = {
-        .id = STATE_AS_OFF_WAIT_TS_DISCHARGE,
-        .function = routine_as_off_wait_ts_discharge,
-        .next_default = STATE_AS_OFF_WAIT_TS_DISCHARGE,
+    [ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE] = {
+        .id = ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE,
+        .function = prv_ecu_fsm_state_as_off_wait_ts_discharge,
+        .next_default = ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE,
         .transitions = as_off_wait_ts_discharge_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_off_wait_ts_discharge_transitions),
     },
-    [STATE_AS_READY_WAIT_INV_DISABLE] = {
-        .id = STATE_AS_READY_WAIT_INV_DISABLE,
-        .function = routine_as_ready_wait_inv_disable,
-        .next_default = STATE_AS_READY_WAIT_INV_DISABLE,
+    [ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE] = {
+        .id = ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE,
+        .function = prv_ecu_fsm_state_as_ready_wait_inv_disable,
+        .next_default = ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE,
         .transitions = as_ready_wait_inv_disable_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_ready_wait_inv_disable_transitions),
     },
-    [STATE_AS_FINISHED_WAIT_INV_DISABLE] = {
-        .id = STATE_AS_FINISHED_WAIT_INV_DISABLE,
-        .function = routine_as_finished_wait_inv_disable,
-        .next_default = STATE_AS_FINISHED_WAIT_INV_DISABLE,
+    [ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE] = {
+        .id = ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE,
+        .function = prv_ecu_fsm_state_as_finished_wait_inv_disable,
+        .next_default = ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE,
         .transitions = as_finished_wait_inv_disable_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_finished_wait_inv_disable_transitions),
     },
-    [STATE_AS_FINISHED_WAIT_TS_DISCHARGE] = {
-        .id = STATE_AS_FINISHED_WAIT_TS_DISCHARGE,
-        .function = routine_as_finished_wait_ts_discharge,
-        .next_default = STATE_AS_FINISHED_WAIT_TS_DISCHARGE,
+    [ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE] = {
+        .id = ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE,
+        .function = prv_ecu_fsm_state_as_finished_wait_ts_discharge,
+        .next_default = ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE,
         .transitions = as_finished_wait_ts_discharge_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_finished_wait_ts_discharge_transitions),
     },
-    [STATE_AS_EMERGENCY_WAIT_INV_DISABLE] = {
-        .id = STATE_AS_EMERGENCY_WAIT_INV_DISABLE,
-        .function = routine_as_emergency_wait_inv_disable,
-        .next_default = STATE_AS_EMERGENCY_WAIT_INV_DISABLE,
+    [ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE] = {
+        .id = ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE,
+        .function = prv_ecu_fsm_state_as_emergency_wait_inv_disable,
+        .next_default = ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE,
         .transitions = as_emergency_wait_inv_disable_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_emergency_wait_inv_disable_transitions),
     },
-    [STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE] = {
-        .id = STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE,
-        .function = routine_as_emergency_wait_ts_discharge,
-        .next_default = STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE,
+    [ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE] = {
+        .id = ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE,
+        .function = prv_ecu_fsm_state_as_emergency_wait_ts_discharge,
+        .next_default = ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE,
         .transitions = as_emergency_wait_ts_discharge_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(as_emergency_wait_ts_discharge_transitions),
     },
 };
 
-void fsm_init() {
-    fsm_api_init(&fsm_handler, states, STATE_COUNT, STATE_INIT);
+enum EcuFsmReturnCode ecu_fsm_api_init(void) {
+    if (fsm_api_init(&ecu_fsm_handler.internal_handler, states, ECU_FSM_STATE_COUNT, ECU_FSM_STATE_INIT) != FSM_RC_OK) {
+        return ECU_FSM_RC_ERROR;
+    }
+
+    return ECU_FSM_RC_OK;
 }
 
-void fsm_run(void *data) {
-    fsm_api_run_state(&fsm_handler, data);
+enum EcuFsmReturnCode ecu_fsm_api_run(void *context) {
+    if (fsm_api_run_state(&ecu_fsm_handler.internal_handler, context) != FSM_RC_OK) {
+        return ECU_FSM_RC_ERROR;
+    }
+
+    return ECU_FSM_RC_OK;
+}
+
+enum EcuFsmStateId ecu_fsm_api_get_state(void) {
+    return fsm_api_get_state(&ecu_fsm_handler.internal_handler);
+}
+
+struct EcuFsmInfo ecu_fsm_api_get_info(void) {
+    return ecu_fsm_handler.info;
 }

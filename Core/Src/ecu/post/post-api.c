@@ -9,6 +9,8 @@
 #include "as-driver-api.h"
 #include "buzzer-api.h"
 #include "can-communication-api.h"
+#include "can-sender-api.h"
+#include "can-sender-tasks-api.h"
 #include "flashing-api.h"
 #include "identity-api.h"
 #include "inverters-api.h"
@@ -65,6 +67,14 @@ enum PostReturnCode post_api_do_init(struct PostConfig *post_config) {
 
     // Initialize the CAN Communication Module using the network configurations
     if (can_communication_api_init(post_config->can_networks) != CAN_COMMUNICATION_RC_OK) {
+        final_status = POST_RC_ERROR;
+    }
+
+    if (can_sender_api_init() != CAN_SENDER_RC_OK) {
+        final_status = POST_RC_ERROR;
+    }
+
+    if (can_sender_tasks_api_init(&post_config->can_sender_tasks_config) != CAN_SENDER_TASKS_RC_OK) {
         final_status = POST_RC_ERROR;
     }
 

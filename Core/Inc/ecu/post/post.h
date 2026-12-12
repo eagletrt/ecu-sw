@@ -11,6 +11,7 @@
 #include "as-driver.h"
 #include "buzzer.h"
 #include "can-communication.h"
+#include "can-sender-tasks.h"
 #include "flashing.h"
 #include "inverters.h"
 #include "lights.h"
@@ -44,6 +45,8 @@ struct PostConfig {
 
     /* --- CAN Communication configurations --- */
     struct CanCommunicationNetworkConfig can_networks[CAN_COMMUNICATION_NETWORK_COUNT]; /*!< Explicit configuration blocks for the system's physical CAN networks. */
+
+    struct CanSenderTasksConfig can_sender_tasks_config;
 
     /* --- RaspberryPi callbacks --- */
     raspberry_pin_control_callback raspberry_pin_control;  /*!< Callback to control physical hardware state pins on the Raspberry Pi interface. */

@@ -28,16 +28,23 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+
+#include <stdint.h>
+
 #include "arena-allocator-api.h"
-#include "fsm.h"
+#include "ecu-fsm-api.h"
 #include "eagletrt-api.h"
 #include "can-communication-router-api.h"
+#include "can-sender-api.h"
+#include "can-sender-tasks-api.h"
 #include "shutdown-api.h"
 #include "buzzer-api.h"
 #include "logger-api.h"
 #include "post.h"
 #include "watchdogs-api.h"
-#include <stdint.h>
+#include "ecu-tasks-api.h"
+#include "ecu-watchdogs-api.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -183,7 +190,12 @@ int main(void) {
                 .on_receive = can_communication_router_api_receive_inverter,
                 .cs_enter = __disable_irq,
                 .cs_exit = __enable_irq,
-            } },
+            },
+        },
+        .can_sender_tasks_config = {
+            .get_tick = HAL_GetTick,
+            .get_message = can_sender_api_get_message,
+        },
 
         // Direct assignment of single members during initialization
         .as_air_release = can_air_release_from_line,
@@ -213,8 +225,8 @@ int main(void) {
     HAL_CAN_Start(&hcan3);
 
     // single call run_state to verify POST
-    fsm_init();
-    fsm_run(&post_configuration);
+    ecu_fsm_api_init();
+    ecu_fsm_api_run(&post_configuration);
 
     // enable can interrupts
     HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
@@ -226,7 +238,7 @@ int main(void) {
 
     shutdown_api_control_relay(true);
 
-    struct FsmData fsm_data;
+    struct EcuFsmData fsm_data;
 
     /* USER CODE END 2 */
 
@@ -246,13 +258,18 @@ int main(void) {
 
         watchdogs_api_routine(&watchdog_handler);
 
+        // TODO: Men at work
+        // EAGLETRT_API_UNUSED(ecu_tasks_api_routine());
+        // EAGLETRT_API_UNUSED(ecu_watchdogs_api_routine());
+        // EAGLETRT_API_UNUSED(can_sender_tasks_api_routine());
+
         //run the fsm
-        fsm_run(&fsm_data);
+        EAGLETRT_API_UNUSED(ecu_fsm_api_run(&fsm_data));
 
         // Service the asynchronous buzzers once per loop, regardless of FSM state.
         // Sounds are triggered elsewhere with buzzer_api_request()
-        buzzer_api_poll(BUZZER_TYPE_R2D);
-        buzzer_api_poll(BUZZER_TYPE_ASSI);
+        EAGLETRT_API_UNUSED(buzzer_api_poll(BUZZER_TYPE_R2D));
+        EAGLETRT_API_UNUSED(buzzer_api_poll(BUZZER_TYPE_ASSI));
     }
     /* USER CODE END 3 */
 }
