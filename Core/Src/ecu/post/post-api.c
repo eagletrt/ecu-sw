@@ -36,7 +36,6 @@ enum PostReturnCode post_api_do_init(struct PostConfig *post_config) {
         post_config->inverters_get_tick == NULL ||
         post_config->vehicle_ptt_control == NULL ||
         post_config->lights_set_state == NULL ||
-        post_config->watchdog_handler == NULL ||
         post_config->flashing_system_reset == NULL) {
         return POST_RC_ERROR;
     }
@@ -128,7 +127,7 @@ enum PostReturnCode post_api_do_init(struct PostConfig *post_config) {
         final_status = POST_RC_ERROR;
     }
 
-    if (flashing_api_init(post_config->watchdog_handler, post_config->flashing_system_reset) != FLASHING_RC_OK) {
+    if (flashing_api_init(post_config->flashing_system_reset) != FLASHING_RC_OK) {
         final_status = POST_RC_ERROR;
     }
 

@@ -5,12 +5,12 @@
 #include "can-primary.h"
 
 /*!
- * \brief Lowest CAN frame ID belonging to the flashing protocol 
+ * \brief Lowest CAN frame ID belonging to the flashing protocol
  */
 constexpr uint32_t flashing_can_min_frame_id = CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFLASHINGTX;
 
 /*!
- * \brief Highest CAN frame ID belonging to the flashing protocol 
+ * \brief Highest CAN frame ID belonging to the flashing protocol
  */
 constexpr uint32_t flashing_can_max_frame_id = CAN_PRIMARY_MESSAGE_FRAME_ID_STEERINGBOARDFLASHINGRX;
 
@@ -34,7 +34,6 @@ enum FlashingReturnCode : uint8_t {
  * \brief Internal state of the flashing module
  */
 struct FlashingHandler {
-    struct WatchdogHandler *watchdog_handler;    /*!< Global watchdog pool the flashing watchdog belongs to */
     struct Watchdog watchdog;                    /*!< Watchdog supervising the flashing operation */
     flashing_system_reset_callback system_reset; /*!< Callback used to perform the system reset */
     bool is_flashing;                            /*!< True while a flashing operation is in progress */

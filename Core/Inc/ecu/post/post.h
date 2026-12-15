@@ -73,8 +73,6 @@ struct PostConfig {
     /* --- Lights callbacks --- */
     lights_set_state_callback lights_set_state; /*!< Callback to set the state of the vehicle's lights. */
 
-    struct WatchdogHandler *watchdog_handler;
-
     flashing_system_reset_callback flashing_system_reset;
 };
 
