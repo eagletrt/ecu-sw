@@ -40,6 +40,11 @@ enum ShutdownState : uint8_t {
     SHUTDOWN_STATE_COUNT,  /*!< The number of possible states for the shutdown line. */
 };
 
+enum ShutdownRelayState : uint8_t {
+    SHUTDOWN_RELAY_STATE_OPEN,
+    SHUTDOWN_RELAY_STATE_CLOSED,
+};
+
 /*!
  * \brief Callback function type for setting the state of the shutdown line.
  *
@@ -48,7 +53,7 @@ enum ShutdownState : uint8_t {
  * \retval SHUTDOWN_RC_OK if the shutdown line state was set successfully.
  * \retval SHUTDOWN_RC_ERROR if an error occurred while setting the shutdown line state.
  */
-typedef enum ShutdownReturnCode (*shutdown_control_relay_callback)(bool relay_state);
+typedef enum ShutdownReturnCode (*shutdown_control_relay_callback)(enum ShutdownRelayState relay_state);
 
 /*!
  * \brief Callback function type to run a conversion of the voltage readings for the shutdown line.

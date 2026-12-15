@@ -29,7 +29,7 @@ enum ShutdownReturnCode shutdown_api_init(struct ShutdownConfig *config);
  * \retval SHUTDOWN_RC_OK           The shutdown line relay state was set successfully.
  * \retval SHUTDOWN_RC_NULL_POINTER The relay control callback is NULL.
  */
-enum ShutdownReturnCode shutdown_api_control_relay(bool relay_state);
+enum ShutdownReturnCode shutdown_api_control_relay(enum ShutdownRelayState relay_state);
 
 /*!
  * \brief Run a conversion of the voltage readings for the shutdown line.
