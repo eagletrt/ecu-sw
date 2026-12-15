@@ -1,5 +1,5 @@
 /*!
- * \file fsm.h
+ * \file ecu-fsm.h
  * \date 2026-10-24
  * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
@@ -15,14 +15,14 @@
 #include "can-primary.h"
 
 /*!
- * \brief The amount of time (in ms) the TS ON button should be held pressed for
+ * \brief Type definiton for a function that returns the current tick.
+ *
+ * \return The current tick.
  */
-constexpr uint32_t tson_required_press_time = 2000;
-
 typedef uint32_t (*ecu_fsm_get_tick_callback)(void);
 
 /*!
- * \brief The ID of all the states of the FSM
+ * \brief The ID of all the states of the FSM.
  */
 enum EcuFsmStateId : uint8_t {
     ECU_FSM_STATE_INIT,
@@ -53,31 +53,45 @@ enum EcuFsmStateId : uint8_t {
     ECU_FSM_STATE_COUNT,
 };
 
+/*!
+ * \brief Return codes for the FSM functions.
+ */
 enum EcuFsmReturnCode {
     ECU_FSM_RC_OK,
     ECU_FSM_RC_NULL_POINTER,
     ECU_FSM_RC_ERROR,
 };
 
+/*!
+ * \brief Internal watchdogs of the FSM.
+ *        Used to regulate actions that should happen within a certain time from entering a particular state.
+ */
 enum EcuFsmWatchdogId : uint8_t {
-    ECU_FSM_WATCHDOG_PRECHARGE_TIMEOUT,
-    ECU_FSM_WATCHDOG_INVERTER_ENABLE_TIMEOUT,
     ECU_FSM_WATCHDOG_COUNT,
 };
 
+/*!
+ * \brief Configuration for the FSM. Contains useful callbacks.
+ */
 struct EcuFsmConfig {
     ecu_fsm_get_tick_callback get_tick;
 };
 
+/*!
+ * \brief Information about the FSM.
+ */
 struct EcuFsmInfo {
     enum CanPrimaryAsStatus as_status;
     enum CanPrimaryKrakenStatus kraken_status;
 };
 
+/*!
+ * \brief Handler of the FSM. Mainly contains it's data.
+ */
 struct EcuFsmHandler {
     struct FSMHandler internal_handler;
     struct EcuFsmInfo info;
-    struct EcuFsmConfig config;
+    struct EcuFsmConfig *config;
 };
 
 #endif // FSM_H

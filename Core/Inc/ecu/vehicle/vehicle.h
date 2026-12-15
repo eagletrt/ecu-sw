@@ -10,6 +10,7 @@
 #define VEHICLE_H
 
 #include <stdbool.h>
+#include "watchdogs.h"
 
 /*!
  * \brief Return and status codes for vehicle-scoped subsystem operations.
@@ -26,25 +27,30 @@ enum VehicleReturnCode {
  */
 typedef enum VehicleReturnCode (*vehicle_ptt_control_callback)(bool state);
 
+struct VehicleTsonButtonStatus {
+    bool pressed;   /*!< The button is currently pressed */
+    bool triggered; /*!< The button has been pressed for long enough */
+    bool latched;   /*!< Whether the button is latched and acting on it does nothing or not */
+};
+
+struct VehicleTsonButtonHandler {
+    struct VehicleTsonButtonStatus status;
+    struct Watchdog watchdog;
+};
+
 /*!
  * \struct VehicleHandler
  * \brief Flag container for evaluating core state transitions.
  * \details Stores transient flags parsed from incoming CAN messages.
  */
 struct VehicleHandler {
-
     /*!
      * \brief Callback that drives the PTT output pin.
      * \details Mirrors the steering-wheel PTT button (received over CAN) onto a GPIO.
      */
     vehicle_ptt_control_callback ptt_control;
 
-    /*!
-     * \brief Edge-triggered activation command from the steering wheel.
-     * \details Evaluates to true when the TSON button is pressed on the steering wheel,
-     *     as reported over CAN (no longer read from a local pin).
-     */
-    bool ts_on_button_pressed;
+    struct VehicleTsonButtonHandler ts_on_button_handler;
 };
 
 #endif

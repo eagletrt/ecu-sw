@@ -33,7 +33,8 @@ enum CanCommunicationReturnCode can_communication_router_api_receive_primary(str
 
     switch (frame->id) {
         case CAN_PRIMARY_MESSAGE_FRAME_ID_STEERINGWHEELBUTTONSTATUS: {
-            vehicle_api_set_ts_on_button_pressed(message.steeringwheelbuttonstatus.tson);
+            // could ignore the fact that the button is sent as pressed by the steering wheel
+            vehicle_api_handle_ts_on_button(message.steeringwheelbuttonstatus.tson);
             vehicle_api_set_ptt(message.steeringwheelbuttonstatus.ptt);
             break;
         }

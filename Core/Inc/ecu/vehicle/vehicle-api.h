@@ -21,22 +21,29 @@
 enum VehicleReturnCode vehicle_api_init(vehicle_ptt_control_callback ptt_control);
 
 /*!
- * \brief Sets the internal edge-triggered Tractive System activation request flag.
+ * \brief Untrigger the button.
  *
- * \details Fed from the steering-wheel button status received over CAN.
+ * \details You should never want to trigger the button manually, hence why it can only *untrigger* it.
  *
- * \param pressed The boolean state to apply to the trigger flag.
- *
- * \retval VEHICLE_RC_OK on success.
+ * \return VEHICLE_RC_OK Always.
  */
-enum VehicleReturnCode vehicle_api_set_ts_on_button_pressed(bool pressed);
+enum VehicleReturnCode vehicle_api_untrigger_ts_on_button(void);
 
 /*!
- * \brief Gets the current state of the internal Tractive System activation request flag.
+ * \brief Set the latched status of the button.
  *
- * \return The current boolean state of the flag.
+ * \param[in] latched true to latch the button, false to unlatch it.
  */
-bool vehicle_api_get_ts_on_button_pressed(void);
+enum VehicleReturnCode vehicle_api_set_ts_on_button_latched(bool latched);
+
+/*!
+ * \brief Handles the press of the button.
+ *
+ * \details Because a latched button status doesn't register presses, \p pressed can be ignored.
+ *
+ * \param[in] pressed true to signal a pressed button, false if unpressed.
+ */
+enum VehicleReturnCode vehicle_api_handle_ts_on_button(bool pressed);
 
 /*!
  * \brief Drives the PTT output pin.
@@ -50,5 +57,35 @@ bool vehicle_api_get_ts_on_button_pressed(void);
  * \retval VEHICLE_RC_ERROR if no control callback was configured.
  */
 enum VehicleReturnCode vehicle_api_set_ptt(bool state);
+
+/*!
+ * \brief Return whether the Tractive System ON button is pressed or not.
+ *
+ * \details While the button is latched, it will be kept low (unpressed) and won't register changes, even if physically pressed.
+ *          This is made in order to avoid unintentional button presses that can cause it to be triggered without care.
+ *
+ * \return The current boolean state of the flag.
+ */
+bool vehicle_api_is_ts_on_button_triggered(void);
+
+/*!
+ * \brief Return whether the Tractive System ON button is pressed or not.
+ *
+ * \details While the button is latched, it will be kept low (unpressed) and won't register changes, even if physically pressed.
+ *          This is made in order to avoid unintentional button presses that can cause it to be triggered without care.
+ *
+ * \return The current boolean state of the flag.
+ */
+bool vehicle_api_is_ts_on_button_latched(void);
+
+/*!
+ * \brief Return whether the Tractive System ON button is pressed or not.
+ *
+ * \details While the button is latched, it will be kept low (unpressed) and won't register changes, even if physically pressed.
+ *          This is made in order to avoid unintentional button presses that can cause it to be triggered without care.
+ *
+ * \return The current boolean state of the flag.
+ */
+bool vehicle_api_is_ts_on_button_pressed(void);
 
 #endif
