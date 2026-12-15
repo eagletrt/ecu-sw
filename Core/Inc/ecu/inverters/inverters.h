@@ -88,6 +88,7 @@ enum InvertersReturnCode {
 struct InvertersHandler {
     struct EphorusHandler driver;                   /*!< Concrete inverter driver (held by value, typed). */
     float requested_torque_nm[EPHORUS_WHEEL_COUNT]; /*!< Latest raw torque request per wheel [Nm], before cut-off. */
+    float cutoff_torque_nm[EPHORUS_WHEEL_COUNT];    /*!< Latest torque, after cut-off. */
     float hv_bms_soc;                               /*!< Latest State of Charge of the battery pack [0.0, 1.0]. */
     uint32_t last_tx_tick;                          /*!< Tick of the last setpoint broadcast. */
     uint32_t last_rx_tick;                          /*!< Tick of the last received inverter frame (for the RX timeout). */

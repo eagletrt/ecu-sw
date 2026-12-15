@@ -106,7 +106,7 @@ enum EphorusGeneralFault {
     EPHORUS_GENERAL_FAULT_DC_OVERVOLTAGE_12,  /*!< DC bus 12 exceeded 700 V. */
     EPHORUS_GENERAL_FAULT_DC_UNDERVOLTAGE_34, /*!< DC bus 34 dropped below threshold. */
     EPHORUS_GENERAL_FAULT_DC_OVERVOLTAGE_34,  /*!< DC bus 34 exceeded 700 V. */
-    EPHORUS_GENERAL_FAULT_COUNT               /*!< Number of shared faults. */
+    EPHORUS_GENERAL_FAULT_COUNT,              /*!< Number of shared faults. */
 };
 
 /*!

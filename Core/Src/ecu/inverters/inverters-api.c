@@ -443,6 +443,11 @@ enum InvertersReturnCode inverters_api_step(void) {
 
     prv_inverters_apply_cut_off(&torque_front_left_nm, &torque_front_right_nm, &torque_rear_left_nm, &torque_rear_right_nm);
 
+    inverters_handler.cutoff_torque_nm[EPHORUS_WHEEL_FRONT_LEFT] = torque_front_left_nm;
+    inverters_handler.cutoff_torque_nm[EPHORUS_WHEEL_FRONT_RIGHT] = torque_front_right_nm;
+    inverters_handler.cutoff_torque_nm[EPHORUS_WHEEL_REAR_LEFT] = torque_rear_left_nm;
+    inverters_handler.cutoff_torque_nm[EPHORUS_WHEEL_REAR_RIGHT] = torque_rear_right_nm;
+
     ephorus_api_set_torque(&inverters_handler.driver, EPHORUS_WHEEL_FRONT_LEFT, torque_front_left_nm);
     ephorus_api_set_torque(&inverters_handler.driver, EPHORUS_WHEEL_FRONT_RIGHT, torque_front_right_nm);
     ephorus_api_set_torque(&inverters_handler.driver, EPHORUS_WHEEL_REAR_LEFT, torque_rear_left_nm);
@@ -482,6 +487,10 @@ const struct EphorusWheelTelemetry *inverters_api_get_wheel_telemetry(enum Ephor
 
 const struct EphorusGeneralTelemetry *inverters_api_get_general_telemetry(void) {
     return ephorus_api_get_general_telemetry(&inverters_handler.driver);
+}
+
+float inverters_api_get_wheel_cutoff_torque(enum EphorusWheel wheel) {
+    return inverters_handler.cutoff_torque_nm[wheel];
 }
 
 enum CanCommunicationReturnCode inverters_api_on_receive(const struct CanCommunicationFrame *frame) {

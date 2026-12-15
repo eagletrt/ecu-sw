@@ -10,6 +10,7 @@
 #include "can-sender-api.h"
 #include "ecu-fsm-api.h"
 #include "ecu-version.h"
+#include "inverters-api.h"
 #include "shutdown-api.h"
 #include "tsac-api.h"
 #include "temperatures-api.h"
@@ -176,9 +177,7 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_ecu_libcan_versi
 /*!
  * \brief Fill the motor temperature message.
  *
- * \note Not implemented yet, the payload is not modified.
- *
- * \param[out] message Message whose payload will be filled.
+ * \param[out] message Message whose payload is filled.
  *
  * \retval CAN_SENDER_RC_OK Always returned.
  */
@@ -199,9 +198,7 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_motor_temperatur
 /*!
  * \brief Fill the inverter temperature message.
  *
- * \note Not implemented yet, the payload is not modified.
- *
- * \param[out] message Message whose payload will be filled.
+ * \param[out] message Message whose payload is filled.
  *
  * \retval CAN_SENDER_RC_OK Always returned.
  */
@@ -215,6 +212,97 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_inverter_tempera
     payload->temperature_fr = temperatures[TEMPERATURES_NAME_INVERTER2];
     payload->temperature_rl = temperatures[TEMPERATURES_NAME_INVERTER3];
     payload->temperature_rr = temperatures[TEMPERATURES_NAME_INVERTER4];
+
+    return CAN_SENDER_RC_OK;
+}
+
+/*!
+ * \brief Fill the inverter telemetry message.
+ *
+ * \param[out] message Message whose payload is filled.
+ *
+ * \retval CAN_SENDER_RC_OK Always returned.
+ */
+EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_inverter_telemetry_message(struct CanSenderPrimaryMessage *message) {
+    struct CanPrimaryInvertertelemetry *payload = &message->payload.invertertelemetry;
+
+    const struct EphorusGeneralTelemetry *telemetry = inverters_api_get_general_telemetry();
+    const struct EphorusWheelTelemetry *front_left = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_FRONT_LEFT);
+    const struct EphorusWheelTelemetry *front_right = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_FRONT_RIGHT);
+    const struct EphorusWheelTelemetry *rear_left = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_REAR_LEFT);
+    const struct EphorusWheelTelemetry *rear_right = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_REAR_RIGHT);
+
+    payload->control_enable = telemetry->enable_mirror;
+    // For now just send the DC link voltage between the first two wheels
+    payload->dc_link = telemetry->dclink_voltage_12_v;
+    payload->inverter1_status = (enum CanPrimaryInverterStatus)front_left->state;
+    payload->inverter2_status = (enum CanPrimaryInverterStatus)front_right->state;
+    payload->inverter3_status = (enum CanPrimaryInverterStatus)rear_left->state;
+    payload->inverter4_status = (enum CanPrimaryInverterStatus)rear_right->state;
+
+    return CAN_SENDER_RC_OK;
+}
+
+/*!
+ * \brief Fill the ECU's requested torque message.
+ *
+ * \param[out] message Message whose payload is filled.
+ *
+ * \retval CAN_SENDER_RC_OK Always returned.
+ */
+EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_ecu_torque_requested_message(struct CanSenderPrimaryMessage *message) {
+    struct CanPrimaryEcutorquerequested *payload = &message->payload.ecutorquerequested;
+
+    payload->torque_fl = inverters_api_get_wheel_cutoff_torque(EPHORUS_WHEEL_FRONT_LEFT);
+    payload->torque_fr = inverters_api_get_wheel_cutoff_torque(EPHORUS_WHEEL_FRONT_RIGHT);
+    payload->torque_rl = inverters_api_get_wheel_cutoff_torque(EPHORUS_WHEEL_REAR_LEFT);
+    payload->torque_rr = inverters_api_get_wheel_cutoff_torque(EPHORUS_WHEEL_REAR_RIGHT);
+
+    return CAN_SENDER_RC_OK;
+}
+
+/*!
+ * \brief Fill the motors' torque readings message.
+ *
+ * \param[out] message Message whose payload is filled.
+ *
+ * \retval CAN_SENDER_RC_OK Always returned.
+ */
+EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_motor_torque_readings_message(struct CanSenderPrimaryMessage *message) {
+    struct CanPrimaryMotortorquereadings *payload = &message->payload.motortorquereadings;
+
+    const struct EphorusWheelTelemetry *front_left = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_FRONT_LEFT);
+    const struct EphorusWheelTelemetry *front_right = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_FRONT_RIGHT);
+    const struct EphorusWheelTelemetry *rear_left = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_REAR_LEFT);
+    const struct EphorusWheelTelemetry *rear_right = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_REAR_RIGHT);
+
+    payload->torque_fl = front_left->torque_nm;
+    payload->torque_fr = front_right->torque_nm;
+    payload->torque_rl = rear_left->torque_nm;
+    payload->torque_rr = rear_right->torque_nm;
+
+    return CAN_SENDER_RC_OK;
+}
+
+/*!
+ * \brief Fill the motors' speed message.
+ *
+ * \param[out] message Message whose payload is filled.
+ *
+ * \retval CAN_SENDER_RC_OK Always returned.
+ */
+EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_motor_speed_message(struct CanSenderPrimaryMessage *message) {
+    struct CanPrimaryMotorspeed *payload = &message->payload.motorspeed;
+
+    const struct EphorusWheelTelemetry *front_left = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_FRONT_LEFT);
+    const struct EphorusWheelTelemetry *front_right = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_FRONT_RIGHT);
+    const struct EphorusWheelTelemetry *rear_left = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_REAR_LEFT);
+    const struct EphorusWheelTelemetry *rear_right = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_REAR_RIGHT);
+
+    payload->speed_fl = front_left->speed_rpm;
+    payload->speed_fr = front_right->speed_rpm;
+    payload->speed_rl = rear_left->speed_rpm;
+    payload->speed_rr = rear_right->speed_rpm;
 
     return CAN_SENDER_RC_OK;
 }
@@ -301,6 +389,18 @@ enum CanSenderReturnCode can_sender_api_get_message(enum CanSenderMessageId mess
 
                 case CAN_SENDER_MESSAGE_SHUTDOWN_ECU:
                     return prv_can_sender_api_get_shutdown_ecu_message(primary_message);
+
+                case CAN_SENDER_MESSAGE_INVERTER_TELEMETRY:
+                    return prv_can_sender_api_get_inverter_telemetry_message(primary_message);
+
+                case CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED:
+                    return prv_can_sender_api_get_ecu_torque_requested_message(primary_message);
+
+                case CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS:
+                    return prv_can_sender_api_get_motor_torque_readings_message(primary_message);
+
+                case CAN_SENDER_MESSAGE_MOTOR_SPEED:
+                    return prv_can_sender_api_get_motor_speed_message(primary_message);
 
                 default:
                     return CAN_SENDER_RC_INVALID_MESSAGE;

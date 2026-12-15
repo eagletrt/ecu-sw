@@ -112,6 +112,15 @@ const struct EphorusWheelTelemetry *inverters_api_get_wheel_telemetry(enum Ephor
 const struct EphorusGeneralTelemetry *inverters_api_get_general_telemetry(void);
 
 /*!
+ * \brief Get the torque requested from the ECU after applying the cut-off.
+ *
+ * \param[in] wheel The wheel whose cut-off torque is requested.
+ *
+ * \return The cut-off torque.
+ */
+float inverters_api_get_wheel_cutoff_torque(enum EphorusWheel wheel);
+
+/*!
  * \brief Router entry point: decode and dispatch one received frame.
  *  
  * \details Matches the can_communication_receive_callback intent. Wire it up from

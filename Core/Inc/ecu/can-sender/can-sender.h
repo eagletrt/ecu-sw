@@ -25,6 +25,10 @@ enum CanSenderMessageId : uint8_t {
     CAN_SENDER_MESSAGE_INVERTER_TEMPERATURE,    /*!< Inverter temperatures */
     CAN_SENDER_MESSAGE_BMS_SET,                 /*!< Tractive system state requested to the BMS */
     CAN_SENDER_MESSAGE_SHUTDOWN_ECU,            /*!< Shutdown circuit voltages before and after the ECU */
+    CAN_SENDER_MESSAGE_INVERTER_TELEMETRY,      /*!< Inverter telemetry */
+    CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED,    /*!< The torque requested from the ECU */
+    CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS,   /*!< The torque read from the inverters */
+    CAN_SENDER_MESSAGE_MOTOR_SPEED,             /*!< The speed read from the inverters */
     CAN_SENDER_MESSAGE_COUNT,                   /*!< Number of message identifiers, not a valid message */
 };
 
