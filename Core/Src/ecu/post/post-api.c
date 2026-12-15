@@ -11,6 +11,7 @@
 #include "can-communication-api.h"
 #include "can-sender-api.h"
 #include "can-sender-tasks-api.h"
+#include "ecu-watchdogs-api.h"
 #include "flashing-api.h"
 #include "identity-api.h"
 #include "inverters-api.h"
@@ -78,6 +79,10 @@ enum PostReturnCode post_api_do_init(struct PostConfig *post_config) {
     }
 
     if (ecu_tasks_api_init(&post_config->ecu_tasks_config) != ECU_TASKS_RC_OK) {
+        final_status = POST_RC_ERROR;
+    }
+
+    if (ecu_watchdogs_api_init(post_config->ecu_watchdogs_get_tick) != ECU_WATCHDOGS_RC_OK) {
         final_status = POST_RC_ERROR;
     }
 

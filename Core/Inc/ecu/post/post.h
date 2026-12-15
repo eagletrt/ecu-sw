@@ -20,8 +20,8 @@
 #include "pedals.h"
 #include "tsac.h"
 #include "vehicle.h"
-#include "watchdogs.h"
 #include "ecu-tasks.h"
+#include "ecu-watchdogs.h"
 
 /*!
  * \brief Return codes for the post module APIs
@@ -50,6 +50,8 @@ struct PostConfig {
     struct CanSenderTasksConfig can_sender_tasks_config;
 
     struct EcuTasksConfig ecu_tasks_config;
+
+    ecu_watchdogs_get_tick_callback ecu_watchdogs_get_tick;
 
     /* --- RaspberryPi callbacks --- */
     raspberry_pin_control_callback raspberry_pin_control;  /*!< Callback to control physical hardware state pins on the Raspberry Pi interface. */

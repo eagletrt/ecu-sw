@@ -196,6 +196,7 @@ int main(void) {
         .ecu_tasks_config = {
             .get_tick = HAL_GetTick,
         },
+        .ecu_watchdogs_get_tick = HAL_GetTick,
 
         // Direct assignment of single members during initialization
         .as_air_release = can_air_release_from_line,
