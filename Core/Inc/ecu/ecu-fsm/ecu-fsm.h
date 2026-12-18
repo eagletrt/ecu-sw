@@ -67,6 +67,8 @@ enum EcuFsmReturnCode {
  *        Used to regulate actions that should happen within a certain time from entering a particular state.
  */
 enum EcuFsmWatchdogId : uint8_t {
+    ECU_FSM_WATCHDOG_WAIT_TS_PRECHARGE,
+    ECU_FSM_WATCHDOG_INVERTER_ENABLE,
     ECU_FSM_WATCHDOG_COUNT,
 };
 

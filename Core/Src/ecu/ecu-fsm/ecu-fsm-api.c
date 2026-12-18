@@ -18,6 +18,7 @@
 #include "shutdown-api.h"
 #include "tsac-api.h"
 #include "flashing-api.h"
+#include "ecu-watchdogs-api.h"
 
 #include "eagletrt-fsm-api.h"
 #include "eagletrt-api.h"
@@ -70,6 +71,74 @@ EAGLETRT_STATIC const char *prv_ecu_fsm_state_names[ECU_FSM_STATE_COUNT] = {
 };
 
 #undef STATE_NAME
+
+/*! @} */
+
+/*!
+ * \name FSM watchdogs
+ */
+/*! @{ */
+
+/*!
+ * \brief FSM watchdogs, indexed by \ref EcuFsmWatchdogId
+ */
+EAGLETRT_STATIC struct Watchdog prv_ecu_fsm_watchdogs[ECU_FSM_WATCHDOG_COUNT];
+
+/*!
+ * \brief Timeout in ms of each FSM watchdog, indexed by \ref EcuFsmWatchdogId
+ */
+EAGLETRT_STATIC constexpr uint32_t prv_ecu_fsm_watchdog_timeouts[ECU_FSM_WATCHDOG_COUNT] = {
+    [ECU_FSM_WATCHDOG_WAIT_TS_PRECHARGE] = 10000U,
+    [ECU_FSM_WATCHDOG_INVERTER_ENABLE] = 2000U,
+};
+
+/*!
+ * \brief Timeout callback of every FSM watchdog
+ *
+ * \details Does nothing: the states poll \ref prv_ecu_fsm_is_timed_out,
+ *          the watchdog stays timed out until it is reset or restarted
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_watchdog_on_timeout(void *context) {
+    EAGLETRT_API_UNUSED(context);
+}
+
+/*!
+ * \brief Check if a FSM watchdog has timed out
+ *
+ * \param[in] watchdog_id The watchdog to check
+ *
+ * \returns true if the watchdog has timed out, false otherwise
+ */
+EAGLETRT_STATIC bool prv_ecu_fsm_is_timed_out(enum EcuFsmWatchdogId watchdog_id) {
+    return ecu_watchdogs_api_is_timed_out(&prv_ecu_fsm_watchdogs[watchdog_id]);
+}
+
+/*!
+ * \brief Reset every FSM watchdog, so none of them keeps a slot of the pool
+ *
+ * \details Used as transition callback when entering a state without a timeout
+ *
+ * \param[in] data Unused
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_reset_watchdogs(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
+    for (uint8_t watchdog_id = 0U; watchdog_id < ECU_FSM_WATCHDOG_COUNT; ++watchdog_id) {
+        EAGLETRT_API_UNUSED(ecu_watchdogs_api_reset(&prv_ecu_fsm_watchdogs[watchdog_id]));
+    }
+}
+
+/*!
+ * \brief Reset every FSM watchdog and start the given one from now
+ *
+ * \param[in] watchdog_id The watchdog to start
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_start_watchdog(enum EcuFsmWatchdogId watchdog_id) {
+    prv_ecu_fsm_reset_watchdogs(NULL);
+    EAGLETRT_API_UNUSED(ecu_watchdogs_api_restart(&prv_ecu_fsm_watchdogs[watchdog_id]));
+}
+
+/*! @} */
 
 /*!
  * \name Helpers
@@ -257,6 +326,8 @@ EAGLETRT_STATIC void prv_ecu_fsm_start_ts_precharge(void *context) {
     EAGLETRT_API_UNUSED(context);
 
     tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_ON);
+
+    prv_ecu_fsm_start_watchdog(ECU_FSM_WATCHDOG_WAIT_TS_PRECHARGE);
 }
 
 /*!
@@ -286,6 +357,8 @@ EAGLETRT_STATIC void prv_ecu_fsm_start_inverters_enable(void *context) {
     inverters_api_set_torque(EPHORUS_WHEEL_FRONT_RIGHT, 0.0F);
     inverters_api_set_torque(EPHORUS_WHEEL_REAR_LEFT, 0.0F);
     inverters_api_set_torque(EPHORUS_WHEEL_REAR_RIGHT, 0.0F);
+
+    prv_ecu_fsm_start_watchdog(ECU_FSM_WATCHDOG_INVERTER_ENABLE);
 }
 
 /*!
@@ -451,19 +524,9 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_pause(void *context) {
 EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *context) {
     EAGLETRT_API_UNUSED(context);
 
-    // If the inverters never all reach "drive" within this window, stop waiting and
-    // unwind back toward idle instead of hanging.
-    constexpr uint32_t precharge_timeout_ms = 10000;
-    EAGLETRT_STATIC uint32_t enter_tick = 0;
     EAGLETRT_STATIC bool precharge_started = false;
 
-    uint32_t tick = ecu_fsm_handler.config->get_tick();
-
     prv_ecu_fsm_step_inverters();
-
-    if (enter_tick == 0) {
-        enter_tick = tick;
-    }
 
     enum CanPrimaryTsacMainboardStatus tsac_status = tsac_api_get_tsac_status();
 
@@ -488,7 +551,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *context) {
     } else if (tsac_api_get_tsac_status() == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_FATAL) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge failed. TSAC reported error!");
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
-    } else if (tick - enter_tick > precharge_timeout_ms) {
+    } else if (prv_ecu_fsm_is_timed_out(ECU_FSM_WATCHDOG_WAIT_TS_PRECHARGE)) {
         // The precharge did not happen within the timeout: give up and unwind.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge outside timeout.");
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
@@ -508,7 +571,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *context) {
 
     if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE) {
         buzzer_api_reset(BUZZER_TYPE_R2D);
-        enter_tick = 0;
         precharge_started = false;
     }
 
@@ -600,18 +662,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_discharge(void *context) {
 EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *context) {
     EAGLETRT_API_UNUSED(context);
 
-    // If the inverters never all reach "drive" within this window, stop waiting and
-    // unwind back toward idle instead of hanging.
-    constexpr uint32_t inverter_enable_timeout_ms = 2000;
-    EAGLETRT_STATIC uint32_t enter_tick = 0;
-
-    uint32_t tick = ecu_fsm_handler.config->get_tick();
-
-    // Latch the entry tick on the first cycle spent in this state.
-    if (enter_tick == 0) {
-        enter_tick = tick;
-    }
-
     // Keep commanding all four inverters toward their armed/drive state while we wait.
     inverters_api_arm(EPHORUS_WHEEL_FRONT_LEFT);
     inverters_api_arm(EPHORUS_WHEEL_FRONT_RIGHT);
@@ -666,7 +716,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *context) {
         // left drive before it finished: abort the enable.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverters left drive during enable!");
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
-    } else if (tick - enter_tick > inverter_enable_timeout_ms) {
+    } else if (prv_ecu_fsm_is_timed_out(ECU_FSM_WATCHDOG_INVERTER_ENABLE)) {
         // The inverters never reached drive within the timeout: give up and unwind.
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter enable timeout. Aborting.");
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
@@ -675,7 +725,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *context) {
     // On any transition out, silence the R2D tone and re-arm the entry timer.
     if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE) {
         buzzer_api_reset(BUZZER_TYPE_R2D);
-        enter_tick = 0;
     }
 
     tsac_api_periodically_require_tsac_status();
@@ -1306,6 +1355,13 @@ enum EcuFsmReturnCode ecu_fsm_api_init(struct EcuFsmConfig *config) {
 
     if (fsm_api_init(&ecu_fsm_handler.internal_handler, states, ECU_FSM_STATE_COUNT, ECU_FSM_STATE_INIT) != FSM_RC_OK) {
         return ECU_FSM_RC_ERROR;
+    }
+
+    for (uint8_t watchdog_id = 0U; watchdog_id < ECU_FSM_WATCHDOG_COUNT; ++watchdog_id) {
+        EAGLETRT_API_UNUSED(ecu_watchdogs_api_init_watchdog(&prv_ecu_fsm_watchdogs[watchdog_id],
+                                                            prv_ecu_fsm_watchdog_timeouts[watchdog_id],
+                                                            prv_ecu_fsm_watchdog_on_timeout,
+                                                            NULL));
     }
 
     return ECU_FSM_RC_OK;
