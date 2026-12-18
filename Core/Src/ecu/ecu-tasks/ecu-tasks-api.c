@@ -1,3 +1,9 @@
+/*!
+ * \file ecu-tasks-api.c
+ *
+ * \brief Implementation of the ECU tasks module.
+ */
+
 #include "ecu-tasks-api.h"
 #include "tasks-api.h"
 #include "ecu-fsm-api.h"
@@ -6,8 +12,16 @@
 
 static_assert(ECU_TASKS_COUNT <= TASKS_MAX_COUNT, "The task count exceeds the maximum amount of tasks allowed. Increase TASKS_MAX_COUNT or remove some task.");
 
+/*! \brief Internal state of the ECU tasks module. */
 EAGLETRT_STATIC struct EcuTasksHandler ecu_tasks_handler;
 
+/*!
+ * \brief Get the CAN network handled by a CAN task.
+ *
+ * \param[in] task_id Identifier of the task.
+ *
+ * \return The network of the task, CAN_COMMUNICATION_NETWORK_COUNT if it is not a CAN task.
+ */
 EAGLETRT_STATIC enum CanCommunicationNetwork prv_ecu_tasks_can_network(enum EcuTasksId task_id) {
     switch (task_id) {
         case ECU_TASKS_CAN_TX_PRIMARY:
@@ -24,24 +38,53 @@ EAGLETRT_STATIC enum CanCommunicationNetwork prv_ecu_tasks_can_network(enum EcuT
     }
 }
 
+/*!
+ * \brief Task function that runs the FSM.
+ *
+ * \param[in] task_id Unused.
+ */
 EAGLETRT_STATIC void prv_ecu_tasks_fsm_run(uint8_t task_id) {
     EAGLETRT_API_UNUSED(task_id);
     EAGLETRT_API_UNUSED(ecu_fsm_api_run(NULL));
 }
 
+/*!
+ * \brief Task function that sends the queued frames of the task's network.
+ *
+ * \param[in] task_id Identifier of the task, selects the network.
+ */
 EAGLETRT_STATIC void prv_ecu_tasks_tx(uint8_t task_id) {
     EAGLETRT_API_UNUSED(can_communication_api_process_tx(prv_ecu_tasks_can_network(task_id)));
 }
 
+/*!
+ * \brief Task function that processes the received frames of the task's network.
+ *
+ * \param[in] task_id Identifier of the task, selects the network.
+ */
 EAGLETRT_STATIC void prv_ecu_tasks_rx(uint8_t task_id) {
     EAGLETRT_API_UNUSED(can_communication_api_process_rx(prv_ecu_tasks_can_network(task_id)));
 }
 
+/*!
+ * \brief Task function that runs the shutdown ADC conversion.
+ *
+ * \param[in] task_id Unused.
+ */
 EAGLETRT_STATIC void prv_ecu_tasks_adc_run(uint8_t task_id) {
     EAGLETRT_API_UNUSED(task_id);
     EAGLETRT_API_UNUSED(shutdown_api_run_conversion());
 }
 
+/*!
+ * \brief Initialize the settings of a task that runs forever.
+ *
+ * \details The first execution is delayed by the task identifier, to spread the tasks over consecutive ticks.
+ *
+ * \param id Identifier of the task in EcuTasksId.
+ * \param period Period in milliseconds.
+ * \param fn Task function.
+ */
 #define TASK(id, period, fn)          \
     [(id)] = {                        \
         .task_id = (id),              \
@@ -52,10 +95,13 @@ EAGLETRT_STATIC void prv_ecu_tasks_adc_run(uint8_t task_id) {
         .start = (id),                \
     }
 
+/*! \brief Initialize the settings of a CAN transmission task. */
 #define CAN_TX_TASK(id) TASK(id, ecu_tasks_can_tx_period_ms, prv_ecu_tasks_tx)
 
+/*! \brief Initialize the settings of a CAN reception task. */
 #define CAN_RX_TASK(id) TASK(id, ecu_tasks_can_rx_period_ms, prv_ecu_tasks_rx)
 
+/*! \brief Settings of each ECU task, indexed by EcuTasksId. */
 EAGLETRT_STATIC TaskList tasks = {
     TASK(ECU_TASKS_FSM_RUN, ecu_tasks_fsm_period_ms, prv_ecu_tasks_fsm_run),
     CAN_TX_TASK(ECU_TASKS_CAN_TX_PRIMARY),

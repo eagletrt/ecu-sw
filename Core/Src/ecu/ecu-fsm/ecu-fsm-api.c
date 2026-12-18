@@ -116,9 +116,9 @@ EAGLETRT_STATIC bool prv_ecu_fsm_is_timed_out(enum EcuFsmWatchdogId watchdog_id)
 /*!
  * \brief Reset every FSM watchdog, so none of them keeps a slot of the pool
  *
- * \details Used as transition callback when entering a state without a timeout
+ * \details Called by \ref prv_ecu_fsm_start_watchdog before starting a watchdog
  *
- * \param[in] data Unused
+ * \param[in] context Unused
  */
 EAGLETRT_STATIC void prv_ecu_fsm_reset_watchdogs(void *context) {
     EAGLETRT_API_UNUSED(context);
@@ -471,8 +471,10 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *context) {
     prv_ecu_fsm_step_inverters();
 
     // this logic does:
-    // 1. If the TS ON button has been pressed for more than 2 seconds, check if the voltage is lower than 60V.
-    // If it is, transition to the PRECHARGE state. If not, log an error and transition to the FATAL state
+    // 1. If the TS ON button has been pressed for more than 2 seconds:
+    //    - If the TSAC status times out, log an error, open the shutdown relay and latch the button, staying in IDLE.
+    //    - If the voltage is lower than 60V, transition to the PRECHARGE state.
+    //    - Otherwise, log an error and transition to the FATAL state.
     if (vehicle_api_ts_on_button_get_status() == VEHICLE_TS_ON_BUTTON_STATUS_TRIGGERED) {
         if (tsac_api_is_tsac_status_timeout()) {
             logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. TSAC status timeout!");
@@ -534,9 +536,9 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *context) {
     // 1. If the TSAC status times out, log an error and transition to the TS DISCHARGE state.
     // 2. If the shutdown is open, log an error and transition to the TS DISCHARGE state.
     // 3. If the TSAC status is TSON and the voltage is higher than 60V, log an info message and transition to the WAIT DRIVER state.
-    // 4. If the TSAC status is ERROR, log an error and transition to the TS DISCHARGE state.
+    // 4. If the TSAC status is FATAL, log an error and transition to the TS DISCHARGE state.
     // 5. If the precharge has not completed within the timeout, log an error and transition to the TS DISCHARGE state.
-    // 6. If the TSAC status is AIRN_CHECK, PRECHARGE, or AIRP_CHECK, and precharge has not started yet, log an info message and set precharge_started to true.
+    // 6. If the TSAC status is AIRN_CHECK, PRECHARGE_CHECK, or AIRP_CHECK, and precharge has not started yet, log an info message and set precharge_started to true.
     // 7. If precharge has started and the TSAC status is IDLE or INIT, log an error and transition to the TS DISCHARGE state.
     if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Precharge failed. TSAC status timeout!");
@@ -600,9 +602,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *context) {
     // 1. If the TSAC status times out, log an error and transition to the TS DISCHARGE state.
     // 2. If the TSAC status is not TSON, log an error and transition to the TS DISCHARGE state.
     // 3. If the TS ON button is pressed without the brake pedal being pressed, transition to the TS DISCHARGE state.
-    // 4. If the TS ON button is pressed and this is the first time it is pressed, record the current tick.
-    // 5. If the TS ON button is released, reset the recorded tick to 0.
-    // 6. If the TS ON button has been pressed for more than 2 seconds and the brake pedal is pressed, transition to the INV ENABLE state.
+    // 4. If the TS ON button has been pressed for more than 2 seconds and the brake pedal is pressed, transition to the INV ENABLE state.
     if (tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC status timeout!");
         shutdown_api_control_relay(SHUTDOWN_RELAY_STATE_OPEN);
@@ -640,7 +640,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_discharge(void *context) {
     prv_ecu_fsm_step_inverters();
 
     // The logic here is:
-    // 1. If the TSAC voltage is higher than 60 V and the status isn't timed out, log a success and transition to the IDLE state.
+    // 1. If the TSAC voltage is lower than 60 V and the status isn't timed out, log a success and transition to the IDLE state.
     // 2. If the TSAC status times out, log an error, open the shutdown relay and transition to the IDLE state.
     if (!tsac_api_get_voltage_higher_than_60v() && !tsac_api_is_tsac_status_timeout()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS DISCHARGE completed. Moving to IDLE.");
@@ -722,7 +722,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *context) {
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     }
 
-    // On any transition out, silence the R2D tone and re-arm the entry timer.
+    // On any transition out, silence the R2D tone.
     if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE) {
         buzzer_api_reset(BUZZER_TYPE_R2D);
     }
@@ -742,12 +742,12 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *context) {
 
     // Logic is:
     // 1. If the TS ON button is pressed, abort and disarm.
-    // 2. If the inverter link has timed out, abort and disarm.
+    // 2. If the inverter link has timed out, abort and disarm, and open the shutdown relay to discharge the TS.
     // 3. If any inverter is not in drive, abort and disarm, and open the shutdown relay to discharge the TS.
     // 4. If the TSAC status times out, abort and disarm, and open the shutdown relay to discharge the TS.
     // 5. If the TSAC status is not in TSON, abort and disarm.
-    // 6. If the pedals timeout, abort and disarm.
-    // 7. If the shutdown relay is open, abort and disarm.
+    // 6. If the pedals timeout, abort and disarm, and open the shutdown relay to discharge the TS.
+    // 7. If the shutdown after the ECU is open, abort and disarm.
     // 8. Otherwise, read the requested torque from the pedals and command it to all four inverters.
     if (vehicle_api_ts_on_button_get_status() == VEHICLE_TS_ON_BUTTON_STATUS_PRESSED) {
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);

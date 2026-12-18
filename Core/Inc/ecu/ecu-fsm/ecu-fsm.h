@@ -6,8 +6,8 @@
  * \brief The FSM state IDs and other data
  */
 
-#ifndef FSM_H
-#define FSM_H
+#ifndef ECU_FSM_H
+#define ECU_FSM_H
 
 #include <stdint.h>
 
@@ -96,4 +96,4 @@ struct EcuFsmHandler {
     struct EcuFsmConfig *config;
 };
 
-#endif // FSM_H
+#endif // ECU_FSM_H

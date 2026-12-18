@@ -6,6 +6,9 @@
  * \brief Public functions for the ECU's FSM
  */
 
+#ifndef ECU_FSM_API_H
+#define ECU_FSM_API_H
+
 #include "ecu-fsm.h"
 
 /*!
@@ -28,6 +31,8 @@ enum EcuFsmReturnCode ecu_fsm_api_run(void *context);
 enum EcuFsmStateId ecu_fsm_api_get_state(void);
 
 /*!
- * \brief Get information about the FSM (Vehicle status, AS status).
+ * \brief Get information about the FSM (AS status, Kraken status).
  */
 struct EcuFsmInfo ecu_fsm_api_get_info(void);
+
+#endif // ECU_FSM_API_H

@@ -1,3 +1,9 @@
+/*!
+ * \file ecu-watchdogs.h
+ *
+ * \brief Types used by the ECU watchdogs module.
+ */
+
 #ifndef ECU_WATCHDOGS_H
 #define ECU_WATCHDOGS_H
 

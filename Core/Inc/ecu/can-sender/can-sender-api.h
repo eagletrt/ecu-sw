@@ -11,8 +11,6 @@
 /*!
  * \brief Initialize the CAN sender module.
  *
- * \details Clears the internal state and computes the firmware build timestamp.
- *
  * \retval CAN_SENDER_RC_OK The module has been initialized.
  */
 enum CanSenderReturnCode can_sender_api_init(void);
@@ -24,9 +22,6 @@ enum CanSenderReturnCode can_sender_api_init(void);
  * and the frame identifier matching message_id. Both are preserved, while the rest
  * of the network specific message is cleared before being filled.
  * The frame identifier is not derived from message_id.
- *
- * \note Only the primary network is currently supported. The motor and inverter
- * temperature messages are not implemented yet and their payload is left zeroed.
  *
  * \param[in] message_id Identifier of the message to build.
  * \param[in, out] message Message to fill.

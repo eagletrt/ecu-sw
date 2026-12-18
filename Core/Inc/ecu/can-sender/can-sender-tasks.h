@@ -20,7 +20,7 @@ typedef uint32_t (*can_sender_tasks_get_tick_callback)(void);
 /*!
  * \brief Callback filling the payload of a CAN message.
  *
- * \param[in] id Identifier of the message to build.
+ * \param[in] message_id Identifier of the message to build.
  * \param[in, out] message Message with network and frame identifier already set.
  *
  * \return CAN_SENDER_RC_OK if the message can be sent, an error code otherwise.

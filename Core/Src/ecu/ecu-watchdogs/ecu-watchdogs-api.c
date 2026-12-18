@@ -1,8 +1,24 @@
+/*!
+ * \file ecu-watchdogs-api.c
+ *
+ * \brief Implementation of the ECU watchdogs module.
+ */
+
 #include "ecu-watchdogs-api.h"
 #include "watchdogs-api.h"
 
+/*! \brief Pool of the ECU watchdogs. */
 EAGLETRT_STATIC struct WatchdogHandler ecu_watchdogs_handler;
 
+/*!
+ * \brief Convert a return code of the watchdogs library.
+ *
+ * \details BUSY, NOT_RUNNING and TIMED_OUT are not errors for the callers, so they become OK.
+ *
+ * \param[in] return_code Return code of the library.
+ *
+ * \return The matching \ref EcuWatchdogsReturnCode.
+ */
 EAGLETRT_STATIC enum EcuWatchdogsReturnCode prv_ecu_watchdogs_check_return_code(const enum WatchdogReturnCode return_code) {
     switch (return_code) {
         case WATCHDOG_RC_OK:
