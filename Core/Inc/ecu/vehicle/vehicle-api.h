@@ -1,7 +1,10 @@
 /*!
  * \file vehicle-api.h
+ *
+ * \author Thomas Moretti [majorfrost173@gmail.com]
  * \author Dorijan Di Zepp
- * \brief Public API declarations for managing the encapsulated vehicle context.
+ *
+ * \brief Public API of the vehicle module.
  */
 
 #ifndef VEHICLE_API_H
@@ -11,39 +14,44 @@
 #include <stdbool.h>
 
 /*!
- * \brief Initializes the internal vehicle handler flags to their default states.
+ * \brief Initializes the vehicle module.
+ *
+ * \details Stores the PTT callback, sets the TS ON button to NONE and initializes its hold timer.
  *
  * \param ptt_control A callback that drives the PTT output pin.
  *
  * \retval VEHICLE_RC_OK on success.
  * \retval VEHICLE_RC_NULL_POINTER if \p ptt_control is NULL.
+ * \retval VEHICLE_RC_ERROR if the hold timer could not be initialized.
  */
 enum VehicleReturnCode vehicle_api_init(vehicle_ptt_control_callback ptt_control);
 
 /*!
- * \brief Untrigger the button.
+ * \brief Handle the TS ON button press from the steering wheel.
  *
- * \details You should never want to trigger the button manually, hence why it can only *untrigger* it.
+ * \details A press only counts while the status is NONE. A release always moves to NONE.
  *
- * \return VEHICLE_RC_OK Always.
+ * \param[in] pressed true if the button has been pressed, false if released.
+ *
+ * \retval VEHICLE_RC_OK Always.
  */
-enum VehicleReturnCode vehicle_api_untrigger_ts_on_button(void);
+enum VehicleReturnCode vehicle_api_ts_on_button_handle_press(bool pressed);
 
 /*!
- * \brief Set the latched status of the button.
+ * \brief Returns the current TS ON button status.
  *
- * \param[in] latched true to latch the button, false to unlatch it.
+ * \return The current \ref VehicleTsonButtonStatus.
  */
-enum VehicleReturnCode vehicle_api_set_ts_on_button_latched(bool latched);
+enum VehicleTsonButtonStatus vehicle_api_ts_on_button_get_status(void);
 
 /*!
- * \brief Handles the press of the button.
+ * \brief Marks the current press as used.
  *
- * \details Because a latched button status doesn't register presses, \p pressed can be ignored.
- *
- * \param[in] pressed true to signal a pressed button, false if unpressed.
+ * \details From PRESSED or TRIGGERED, moves to LOCKED and resets the hold timer: the button
+ *     then reads as LOCKED, and ignores presses, until it is released. From NONE or
+ *     LOCKED it does nothing, so it is safe to call on every FSM transition.
  */
-enum VehicleReturnCode vehicle_api_handle_ts_on_button(bool pressed);
+void vehicle_api_ts_on_button_latch(void);
 
 /*!
  * \brief Drives the PTT output pin.
@@ -57,35 +65,5 @@ enum VehicleReturnCode vehicle_api_handle_ts_on_button(bool pressed);
  * \retval VEHICLE_RC_ERROR if no control callback was configured.
  */
 enum VehicleReturnCode vehicle_api_set_ptt(bool state);
-
-/*!
- * \brief Return whether the Tractive System ON button is pressed or not.
- *
- * \details While the button is latched, it will be kept low (unpressed) and won't register changes, even if physically pressed.
- *          This is made in order to avoid unintentional button presses that can cause it to be triggered without care.
- *
- * \return The current boolean state of the flag.
- */
-bool vehicle_api_is_ts_on_button_triggered(void);
-
-/*!
- * \brief Return whether the Tractive System ON button is pressed or not.
- *
- * \details While the button is latched, it will be kept low (unpressed) and won't register changes, even if physically pressed.
- *          This is made in order to avoid unintentional button presses that can cause it to be triggered without care.
- *
- * \return The current boolean state of the flag.
- */
-bool vehicle_api_is_ts_on_button_latched(void);
-
-/*!
- * \brief Return whether the Tractive System ON button is pressed or not.
- *
- * \details While the button is latched, it will be kept low (unpressed) and won't register changes, even if physically pressed.
- *          This is made in order to avoid unintentional button presses that can cause it to be triggered without care.
- *
- * \return The current boolean state of the flag.
- */
-bool vehicle_api_is_ts_on_button_pressed(void);
 
 #endif

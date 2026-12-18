@@ -23,10 +23,18 @@
 #include "eagletrt-api.h"
 
 /*!
+ * \name FSM handler and state names
+ */
+/*! @{ */
+
+/*!
  * \brief Static handler of the FSM
  */
 EAGLETRT_STATIC struct EcuFsmHandler ecu_fsm_handler;
 
+/*!
+ * \brief Designated initializer mapping a state id to its name
+ */
 #define STATE_NAME(id) \
     [(ECU_FSM_STATE_##id)] = #id
 
@@ -63,6 +71,14 @@ EAGLETRT_STATIC const char *prv_ecu_fsm_state_names[ECU_FSM_STATE_COUNT] = {
 
 #undef STATE_NAME
 
+/*!
+ * \name Helpers
+ */
+/*! @{ */
+
+/*!
+ * \brief Step the inverters module and log any error it reports
+ */
 EAGLETRT_STATIC void prv_ecu_fsm_step_inverters(void) {
     switch (inverters_api_step()) {
         case INVERTERS_RC_OK:
@@ -76,6 +92,12 @@ EAGLETRT_STATIC void prv_ecu_fsm_step_inverters(void) {
     }
 }
 
+/*!
+ * \brief Convert an FSM state to the AS and Kraken statuses sent over CAN
+ *
+ * \param[in] state The FSM state
+ * \param[out] ecu_info The info to update
+ */
 EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum EcuFsmStateId state, struct EcuFsmInfo *ecu_info) {
     switch (state) {
         case ECU_FSM_STATE_INIT:
@@ -184,6 +206,9 @@ EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum EcuFsmStateId state, struct
     }
 }
 
+/*!
+ * \brief Log the new state and update the FSM info when the state changes
+ */
 EAGLETRT_STATIC void prv_ecu_fsm_log_and_update_info_on_state_change(void) {
     EAGLETRT_STATIC enum EcuFsmStateId last_logged = ECU_FSM_STATE_COUNT; // sentinel: nothing logged yet
     const enum EcuFsmStateId state = ecu_fsm_api_get_state();
@@ -195,13 +220,129 @@ EAGLETRT_STATIC void prv_ecu_fsm_log_and_update_info_on_state_change(void) {
     }
 }
 
+/*!
+ * \brief Request a transition to the given state
+ *
+ * \param[in] state The state to transition to
+ *
+ * \retval ECU_FSM_RC_OK on success
+ * \retval ECU_FSM_RC_ERROR if the transition is not allowed
+ */
 EAGLETRT_STATIC enum EcuFsmReturnCode prv_ecu_fsm_transition_to(enum EcuFsmStateId state) {
     if (fsm_api_transition_to(&ecu_fsm_handler.internal_handler, state) != FSM_RC_OK) {
         return ECU_FSM_RC_ERROR;
     }
 
+    // consume the TS ON button request if we change state
+    if (state != ecu_fsm_api_get_state()) {
+        vehicle_api_ts_on_button_latch();
+    }
+
     return ECU_FSM_RC_OK;
 }
+
+/*! @} */
+
+/*!
+ * \name Transition functions
+ */
+/*! @{ */
+
+/*!
+ * \brief Start TS precharge transition function
+ *
+ * \param[in, out] context The context
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_start_ts_precharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
+    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_ON);
+}
+
+/*!
+ * \brief Start TS discharge transition function
+ *
+ * \param[in, out] context The context
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_start_ts_discharge(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
+    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_OFF);
+}
+
+/*!
+ * \brief Start inverters enable transition function
+ *
+ * \param[in, out] context The context
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_start_inverters_enable(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
+    inverters_api_arm(EPHORUS_WHEEL_FRONT_LEFT);
+    inverters_api_arm(EPHORUS_WHEEL_FRONT_RIGHT);
+    inverters_api_arm(EPHORUS_WHEEL_REAR_LEFT);
+    inverters_api_arm(EPHORUS_WHEEL_REAR_RIGHT);
+    inverters_api_set_torque(EPHORUS_WHEEL_FRONT_LEFT, 0.0F);
+    inverters_api_set_torque(EPHORUS_WHEEL_FRONT_RIGHT, 0.0F);
+    inverters_api_set_torque(EPHORUS_WHEEL_REAR_LEFT, 0.0F);
+    inverters_api_set_torque(EPHORUS_WHEEL_REAR_RIGHT, 0.0F);
+}
+
+/*!
+ * \brief Start inverters disable transition function
+ *
+ * \param[in, out] context The context
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_start_inverters_disable(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
+    inverters_api_disarm(EPHORUS_WHEEL_FRONT_LEFT);
+    inverters_api_disarm(EPHORUS_WHEEL_FRONT_RIGHT);
+    inverters_api_disarm(EPHORUS_WHEEL_REAR_LEFT);
+    inverters_api_disarm(EPHORUS_WHEEL_REAR_RIGHT);
+}
+
+/*!
+ * \brief Latch TS ON button transition function
+ *
+ * \param[in, out] context The context
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_latch_ts_on_button(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
+    vehicle_api_ts_on_button_latch();
+}
+
+/*!
+ * \brief Enter flash transition function
+ *
+ * \param[in, out] context The context
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_enter_flash(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
+    flashing_api_restart_watchdog();
+}
+
+/*!
+ * \brief Exit flash transition function
+ *
+ * \param[in, out] context The context
+ */
+EAGLETRT_STATIC void prv_ecu_fsm_exit_flash(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
+    vehicle_api_ts_on_button_latch();
+
+    flashing_api_set_flashing(false);
+}
+
+/*! @} */
+
+/*!
+ * \name State routines
+ */
+/*! @{ */
 
 /*!
  * \brief Init state routine
@@ -257,30 +398,14 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *context) {
     prv_ecu_fsm_step_inverters();
 
     // this logic does:
-    // 1. If the TS ON button is pressed and this is the first time it is pressed, record the current tick.
-    // 2. If the TS ON button is released, reset the recorded tick to 0.
-    // 3. If the TS ON button has been pressed for more than 2 seconds, check if the voltage is lower than 60V. If it is, transition to the PRECHARGE state. If not, log an error and transition to the FATAL state
-    /*
-    if (vehicle_api_get_ts_on_button_pressed() && tson_first_press_tick == 0) {
-        // if button is pressed start watchdog
-        // if (vehicle_api_get_ts_on_button_pressed() && !ecu_watchdogs_api_is_running()) {
-        //      ecu_watchdogs_api_restart_watchdog(the button watchdog);
-        // }
-        tson_first_press_tick = tick;
-    } else if (!vehicle_api_get_ts_on_button_pressed()) {
-        // if button is not pressed pet watchdog
-        tson_first_press_tick = 0;
-    } else if (tick - tson_first_press_tick > tson_required_press_time) {
-        // if (vehicle_api_ts_on_button_success())
-    */
-
-    // this logic does:
     // 1. If the TS ON button has been pressed for more than 2 seconds, check if the voltage is lower than 60V.
     // If it is, transition to the PRECHARGE state. If not, log an error and transition to the FATAL state
-    if (vehicle_api_is_ts_on_button_triggered()) {
+    if (vehicle_api_ts_on_button_get_status() == VEHICLE_TS_ON_BUTTON_STATUS_TRIGGERED) {
         if (tsac_api_is_tsac_status_timeout()) {
             logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. TSAC status timeout!");
             shutdown_api_control_relay(SHUTDOWN_RELAY_STATE_OPEN);
+            // latch button because it isn't done automatically
+            vehicle_api_ts_on_button_latch();
         } else if (!tsac_api_get_voltage_higher_than_60v()) {
             logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS ON requested. Moving to PRECHARGE.");
             shutdown_api_control_relay(SHUTDOWN_RELAY_STATE_CLOSED);
@@ -291,8 +416,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *context) {
             logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Aborting Precharge. DC Link already >60V!");
             prv_ecu_fsm_transition_to(ECU_FSM_STATE_FATAL);
         }
-        // reset the button status as being not pressed for long enough, could be done in specialied transition.
-        vehicle_api_untrigger_ts_on_button();
     }
 
     tsac_api_periodically_require_tsac_status();
@@ -318,42 +441,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_flash(void *context) {
  */
 EAGLETRT_STATIC void prv_ecu_fsm_state_pause(void *context) {
     EAGLETRT_API_UNUSED(context);
-}
-
-/*!
- * \brief Manual start TS precharge state routine
- *
- * \param[in, out] context The context
- */
-[[maybe_unused]]
-EAGLETRT_STATIC void prv_ecu_fsm_state_manual_start_ts_precharge(void *context) {
-    EAGLETRT_API_UNUSED(context);
-
-    // Logic should be approximately this:
-    // 1. On entering start TS precharge, we start sending TS ON.
-    // 2. We actively listen to the status of the mainboard for a certain period of time (watchdog)
-    // 3. When the mainboard goes in wait OK, we go into wait TS precharge.
-    // 4. If the mainboard never reaches wait OK, we go into discharge.
-
-    constexpr uint32_t wait_ok_tsac_timeout_ms = 2000;
-    EAGLETRT_STATIC uint32_t enter_tick = 0;
-
-    uint32_t tick = ecu_fsm_handler.config->get_tick();
-
-    prv_ecu_fsm_step_inverters();
-
-    if (enter_tick == 0) {
-        enter_tick = tick;
-    }
-    enum CanPrimaryTsacMainboardStatus tsac_status = tsac_api_get_tsac_status();
-
-    if (tick - enter_tick > wait_ok_tsac_timeout_ms) {
-        logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC didn't reach wait OK within timeout.");
-        prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
-    } else if (tsac_status == CAN_PRIMARY_TSAC_MAINBOARD_STATUS_WAIT_OK) {
-        logger_api_log(LOGGER_LEVEL_INFO, "FSM: TSAC precharge started.");
-        prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE);
-    }
 }
 
 /*!
@@ -445,30 +532,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_as_off(void *context) {
 EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *context) {
     EAGLETRT_API_UNUSED(context);
 
-    /*
-    EAGLETRT_STATIC uint32_t tson_first_press_tick = 0;
-    EAGLETRT_STATIC bool state_entered = false;
-    EAGLETRT_STATIC bool ignore_button_until_release = false;
-
-    uint32_t tick = ecu_fsm_handler.config.get_tick();
-    */
-
     prv_ecu_fsm_step_inverters();
-
-    // this bullshit logic (grazie Bridi) checks if we are already pressing the button when we first enter
-    // the wait driver state. If so, it waits until we release it and becomes active only if we press it again.
-    // It should not be needed using the new method of handling thet TS ON button.
-    /*
-    bool button_pressed = vehicle_api_is_ts_on_button_pressed();
-    if (!state_entered) {
-        state_entered = true;
-        ignore_button_until_release = button_pressed;
-    }
-    if (ignore_button_until_release && !button_pressed) {
-        ignore_button_until_release = false;
-    }
-    bool button_active = button_pressed && !ignore_button_until_release;
-    */
 
     // This logic does:
     // 1. If the TSAC status times out, log an error and transition to the TS DISCHARGE state.
@@ -484,10 +548,10 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *context) {
     } else if (tsac_api_get_tsac_status() != CAN_PRIMARY_TSAC_MAINBOARD_STATUS_TS_ON) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: TSAC not in TSON!");
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
-    } else if (vehicle_api_is_ts_on_button_pressed() && !pedals_api_is_brake_pressed()) {
+    } else if (vehicle_api_ts_on_button_get_status() == VEHICLE_TS_ON_BUTTON_STATUS_PRESSED && !pedals_api_is_brake_pressed()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS ON pressed without pedal. Moving to TS DISCHARGE.");
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE);
-    } else if (vehicle_api_is_ts_on_button_triggered() && pedals_api_is_brake_pressed()) {
+    } else if (vehicle_api_ts_on_button_get_status() == VEHICLE_TS_ON_BUTTON_STATUS_TRIGGERED && pedals_api_is_brake_pressed()) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS ON and pedal pressed. Moving to INV ENABLE.");
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE);
     }
@@ -636,7 +700,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *context) {
     // 6. If the pedals timeout, abort and disarm.
     // 7. If the shutdown relay is open, abort and disarm.
     // 8. Otherwise, read the requested torque from the pedals and command it to all four inverters.
-    if (vehicle_api_is_ts_on_button_pressed()) {
+    if (vehicle_api_ts_on_button_get_status() == VEHICLE_TS_ON_BUTTON_STATUS_PRESSED) {
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE);
     } else if (inverters_api_is_timeout()) {
         logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter comms timeout!");
@@ -819,95 +883,18 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency_wait_ts_discharge(void *cont
     EAGLETRT_API_UNUSED(context);
 }
 
-EAGLETRT_STATIC void prv_ecu_fsm_latch_ts_on_button(void *context) {
-    EAGLETRT_API_UNUSED(context);
-
-    vehicle_api_set_ts_on_button_latched(true);
-}
-
-EAGLETRT_STATIC void prv_ecu_fsm_unlatch_ts_on_button(void *context) {
-    EAGLETRT_API_UNUSED(context);
-
-    vehicle_api_set_ts_on_button_latched(false);
-}
+/*! @} */
 
 /*!
- * \brief Start TS precharge transition function
- *
- * \param[in, out] context The context
+ * \name Transition tables
  */
-EAGLETRT_STATIC void start_ts_precharge(void *context) {
-    // latch on exit from idle state
-    prv_ecu_fsm_latch_ts_on_button(context);
-
-    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_ON);
-}
-
-/*!
- * \brief Start TS discharge transition function
- *
- * \param[in, out] context The context
- */
-EAGLETRT_STATIC void start_ts_discharge(void *context) {
-    // latch on exit from wait driver state
-    prv_ecu_fsm_latch_ts_on_button(context);
-
-    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_OFF);
-}
-
-/*!
- * \brief Start inverters enable transition function
- *
- * \param[in, out] context The context
- */
-EAGLETRT_STATIC void start_inv_enable(void *context) {
-    // latch on exit from wait driver state
-    prv_ecu_fsm_latch_ts_on_button(context);
-
-    inverters_api_arm(EPHORUS_WHEEL_FRONT_LEFT);
-    inverters_api_arm(EPHORUS_WHEEL_FRONT_RIGHT);
-    inverters_api_arm(EPHORUS_WHEEL_REAR_LEFT);
-    inverters_api_arm(EPHORUS_WHEEL_REAR_RIGHT);
-    inverters_api_set_torque(EPHORUS_WHEEL_FRONT_LEFT, 0.0F);
-    inverters_api_set_torque(EPHORUS_WHEEL_FRONT_RIGHT, 0.0F);
-    inverters_api_set_torque(EPHORUS_WHEEL_REAR_LEFT, 0.0F);
-    inverters_api_set_torque(EPHORUS_WHEEL_REAR_RIGHT, 0.0F);
-}
-
-/*!
- * \brief Start inverters disable transition function
- *
- * \param[in, out] context The context
- */
-EAGLETRT_STATIC void start_inv_disable(void *context) {
-    // latch on exit from driving state
-    prv_ecu_fsm_latch_ts_on_button(context);
-
-    inverters_api_disarm(EPHORUS_WHEEL_FRONT_LEFT);
-    inverters_api_disarm(EPHORUS_WHEEL_FRONT_RIGHT);
-    inverters_api_disarm(EPHORUS_WHEEL_REAR_LEFT);
-    inverters_api_disarm(EPHORUS_WHEEL_REAR_RIGHT);
-}
-
-EAGLETRT_STATIC void start_flashing(void *context) {
-    // latch on exit from idle state
-    prv_ecu_fsm_latch_ts_on_button(context);
-
-    flashing_api_restart_watchdog();
-}
-
-EAGLETRT_STATIC void flashing_done(void *context) {
-    // unlatch on re-entering idle state
-    prv_ecu_fsm_unlatch_ts_on_button(context);
-
-    flashing_api_set_flashing(false);
-}
+/*! @{ */
 
 /*!
  * \brief List of the possible transitions from init
  */
 EAGLETRT_STATIC const struct Transition init_transitions[] = {
-    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_unlatch_ts_on_button },
+    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_latch_ts_on_button },
     { .to = ECU_FSM_STATE_FATAL, .function = NULL },
 };
 
@@ -922,19 +909,19 @@ EAGLETRT_STATIC const struct Transition fatal_transitions[] = {
  * \brief List of the possible transitions from idle
  */
 EAGLETRT_STATIC const struct Transition idle_transitions[] = {
-    { .to = ECU_FSM_STATE_FATAL, .function = prv_ecu_fsm_latch_ts_on_button },
-    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_unlatch_ts_on_button },
-    { .to = ECU_FSM_STATE_FLASH, .function = start_flashing },
-    { .to = ECU_FSM_STATE_PAUSE, .function = prv_ecu_fsm_latch_ts_on_button },
-    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE, .function = start_ts_precharge },
-    { .to = ECU_FSM_STATE_AS_OFF, .function = prv_ecu_fsm_latch_ts_on_button },
+    { .to = ECU_FSM_STATE_FATAL, .function = NULL },
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
+    { .to = ECU_FSM_STATE_FLASH, .function = prv_ecu_fsm_enter_flash },
+    { .to = ECU_FSM_STATE_PAUSE, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE, .function = prv_ecu_fsm_start_ts_precharge },
+    { .to = ECU_FSM_STATE_AS_OFF, .function = NULL },
 };
 
 /*!
  * \brief List of the possible transitions from flash
  */
 EAGLETRT_STATIC const struct Transition flash_transitions[] = {
-    { .to = ECU_FSM_STATE_IDLE, .function = flashing_done },
+    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_exit_flash },
     { .to = ECU_FSM_STATE_FLASH, .function = NULL },
 };
 
@@ -942,7 +929,7 @@ EAGLETRT_STATIC const struct Transition flash_transitions[] = {
  * \brief List of the possible transitions from pause
  */
 EAGLETRT_STATIC const struct Transition pause_transitions[] = {
-    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_unlatch_ts_on_button },
+    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_latch_ts_on_button },
     { .to = ECU_FSM_STATE_PAUSE, .function = NULL },
 };
 
@@ -951,34 +938,34 @@ EAGLETRT_STATIC const struct Transition pause_transitions[] = {
  */
 EAGLETRT_STATIC const struct Transition manual_wait_ts_precharge_transitions[] = {
     { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE, .function = NULL },
-    { .to = ECU_FSM_STATE_WAIT_DRIVER, .function = prv_ecu_fsm_unlatch_ts_on_button },
-    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+    { .to = ECU_FSM_STATE_WAIT_DRIVER, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = prv_ecu_fsm_start_ts_discharge },
 };
 
 /*!
  * \brief List of the possible transitions from AS off
  */
 EAGLETRT_STATIC const struct Transition as_off_transitions[] = {
-    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_unlatch_ts_on_button },
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
     { .to = ECU_FSM_STATE_FATAL, .function = NULL },
     { .to = ECU_FSM_STATE_AS_OFF, .function = NULL },
-    { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE, .function = start_ts_precharge },
+    { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE, .function = prv_ecu_fsm_start_ts_precharge },
 };
 
 /*!
  * \brief List of the possible transitions from wait driver
  */
 EAGLETRT_STATIC const struct Transition wait_driver_transitions[] = {
-    { .to = ECU_FSM_STATE_WAIT_DRIVER, .function = prv_ecu_fsm_unlatch_ts_on_button },
-    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
-    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE, .function = start_inv_enable },
+    { .to = ECU_FSM_STATE_WAIT_DRIVER, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = prv_ecu_fsm_start_ts_discharge },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE, .function = prv_ecu_fsm_start_inverters_enable },
 };
 
 /*!
  * \brief List of the possible transitions from manual wait TS discharge
  */
 EAGLETRT_STATIC const struct Transition manual_wait_ts_discharge_transitions[] = {
-    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_unlatch_ts_on_button },
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
     { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = NULL },
 };
 
@@ -987,23 +974,23 @@ EAGLETRT_STATIC const struct Transition manual_wait_ts_discharge_transitions[] =
  */
 EAGLETRT_STATIC const struct Transition manual_wait_inv_enable_transitions[] = {
     { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE, .function = NULL },
-    { .to = ECU_FSM_STATE_DRIVING, .function = prv_ecu_fsm_unlatch_ts_on_button },
-    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, .function = start_inv_disable },
+    { .to = ECU_FSM_STATE_DRIVING, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, .function = prv_ecu_fsm_start_inverters_disable },
 };
 
 /*!
  * \brief List of the possible transitions from driving
  */
 EAGLETRT_STATIC const struct Transition driving_transitions[] = {
-    { .to = ECU_FSM_STATE_DRIVING, .function = prv_ecu_fsm_unlatch_ts_on_button },
-    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, .function = start_inv_disable },
+    { .to = ECU_FSM_STATE_DRIVING, .function = NULL },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, .function = prv_ecu_fsm_start_inverters_disable },
 };
 
 /*!
  * \brief List of the possible transitions from manual wait inverters disable
  */
 EAGLETRT_STATIC const struct Transition manual_wait_inv_disable_transitions[] = {
-    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+    { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE, .function = prv_ecu_fsm_start_ts_discharge },
     { .to = ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE, .function = NULL },
 };
 
@@ -1013,7 +1000,7 @@ EAGLETRT_STATIC const struct Transition manual_wait_inv_disable_transitions[] = 
 EAGLETRT_STATIC const struct Transition as_off_wait_ts_precharge_transitions[] = {
     { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE, .function = NULL },
     { .to = ECU_FSM_STATE_AS_READY, .function = NULL },
-    { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+    { .to = ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE, .function = prv_ecu_fsm_start_ts_discharge },
 };
 
 /*!
@@ -1021,7 +1008,7 @@ EAGLETRT_STATIC const struct Transition as_off_wait_ts_precharge_transitions[] =
  */
 EAGLETRT_STATIC const struct Transition as_ready_transitions[] = {
     { .to = ECU_FSM_STATE_AS_READY, .function = NULL },
-    { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE, .function = start_inv_enable },
+    { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE, .function = prv_ecu_fsm_start_inverters_enable },
     { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
 };
 
@@ -1031,7 +1018,7 @@ EAGLETRT_STATIC const struct Transition as_ready_transitions[] = {
 EAGLETRT_STATIC const struct Transition as_ready_wait_inv_enable_transitions[] = {
     { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE, .function = NULL },
     { .to = ECU_FSM_STATE_AS_R2D, .function = NULL },
-    { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE, .function = start_inv_disable },
+    { .to = ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE, .function = prv_ecu_fsm_start_inverters_disable },
 };
 
 /*!
@@ -1039,7 +1026,7 @@ EAGLETRT_STATIC const struct Transition as_ready_wait_inv_enable_transitions[] =
  */
 EAGLETRT_STATIC const struct Transition as_emergency_transitions[] = {
     { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
-    { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE, .function = start_inv_disable },
+    { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE, .function = prv_ecu_fsm_start_inverters_disable },
 };
 
 /*!
@@ -1064,7 +1051,7 @@ EAGLETRT_STATIC const struct Transition as_driving_transitions[] = {
  */
 EAGLETRT_STATIC const struct Transition as_finished_transitions[] = {
     { .to = ECU_FSM_STATE_AS_FINISHED, .function = NULL },
-    { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE, .function = start_inv_disable },
+    { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE, .function = prv_ecu_fsm_start_inverters_disable },
 };
 
 /*!
@@ -1088,7 +1075,7 @@ EAGLETRT_STATIC const struct Transition as_ready_wait_inv_disable_transitions[] 
  */
 EAGLETRT_STATIC const struct Transition as_finished_wait_inv_disable_transitions[] = {
     { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE, .function = NULL },
-    { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+    { .to = ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE, .function = prv_ecu_fsm_start_ts_discharge },
 };
 
 /*!
@@ -1104,7 +1091,7 @@ EAGLETRT_STATIC const struct Transition as_finished_wait_ts_discharge_transition
  */
 EAGLETRT_STATIC const struct Transition as_emergency_wait_inv_disable_transitions[] = {
     { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE, .function = NULL },
-    { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE, .function = start_ts_discharge },
+    { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE, .function = prv_ecu_fsm_start_ts_discharge },
 };
 
 /*!
@@ -1114,6 +1101,13 @@ EAGLETRT_STATIC const struct Transition as_emergency_wait_ts_discharge_transitio
     { .to = ECU_FSM_STATE_AS_EMERGENCY, .function = NULL },
     { .to = ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE, .function = NULL },
 };
+
+/*! @} */
+
+/*!
+ * \name States
+ */
+/*! @{ */
 
 /*!
  * \brief List of all the states and information about each of them
@@ -1296,6 +1290,13 @@ EAGLETRT_STATIC const struct State states[] = {
     },
 };
 
+/*! @} */
+
+/*!
+ * \name Public API
+ */
+/*! @{ */
+
 enum EcuFsmReturnCode ecu_fsm_api_init(struct EcuFsmConfig *config) {
     if (config == NULL || config->get_tick == NULL) {
         return ECU_FSM_RC_NULL_POINTER;
@@ -1327,3 +1328,5 @@ enum EcuFsmStateId ecu_fsm_api_get_state(void) {
 struct EcuFsmInfo ecu_fsm_api_get_info(void) {
     return ecu_fsm_handler.info;
 }
+
+/*! @} */

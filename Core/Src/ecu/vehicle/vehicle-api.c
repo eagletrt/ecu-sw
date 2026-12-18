@@ -20,7 +20,8 @@ EAGLETRT_STATIC struct VehicleHandler vehicle_handler;
 /*!
  * \brief Called on timeout of the TS ON button watchdog.
  *
- * \details Sets the button status as triggered and resets the watchdog.
+ * \details Moves PRESSED to TRIGGERED. The watchdog is left timed out: the next release or
+ *     latch resets it.
  *
  * \param[in] context Unused.
  */
@@ -28,9 +29,10 @@ EAGLETRT_STATIC void prv_vehicle_on_ts_on_button_timeout(void *context) {
     EAGLETRT_API_UNUSED(context);
 
     struct VehicleTsonButtonHandler *ts_on_button_handler = &vehicle_handler.ts_on_button_handler;
-    ts_on_button_handler->status.triggered = true;
 
-    ecu_watchdogs_api_reset(&ts_on_button_handler->watchdog);
+    if (ts_on_button_handler->status == VEHICLE_TS_ON_BUTTON_STATUS_PRESSED) {
+        ts_on_button_handler->status = VEHICLE_TS_ON_BUTTON_STATUS_TRIGGERED;
+    }
 }
 
 enum VehicleReturnCode vehicle_api_init(vehicle_ptt_control_callback ptt_control) {
@@ -39,9 +41,7 @@ enum VehicleReturnCode vehicle_api_init(vehicle_ptt_control_callback ptt_control
     }
 
     vehicle_handler.ptt_control = ptt_control;
-    vehicle_handler.ts_on_button_handler.status.pressed = false;
-    vehicle_handler.ts_on_button_handler.status.latched = false;
-    vehicle_handler.ts_on_button_handler.status.triggered = false;
+    vehicle_handler.ts_on_button_handler.status = VEHICLE_TS_ON_BUTTON_STATUS_NONE;
 
     constexpr uint32_t ts_on_button_trigger_time = 2000U;
     if (ecu_watchdogs_api_init_watchdog(&vehicle_handler.ts_on_button_handler.watchdog,
@@ -54,48 +54,35 @@ enum VehicleReturnCode vehicle_api_init(vehicle_ptt_control_callback ptt_control
     return VEHICLE_RC_OK;
 }
 
-enum VehicleReturnCode vehicle_api_untrigger_ts_on_button(void) {
-    vehicle_handler.ts_on_button_handler.status.triggered = false;
-
-    return VEHICLE_RC_OK;
-}
-
-enum VehicleReturnCode vehicle_api_set_ts_on_button_latched(bool latched) {
-    vehicle_handler.ts_on_button_handler.status.latched = latched;
-
-    return VEHICLE_RC_OK;
-}
-
-enum VehicleReturnCode vehicle_api_handle_ts_on_button(bool pressed) {
+enum VehicleReturnCode vehicle_api_ts_on_button_handle_press(bool pressed) {
     struct VehicleTsonButtonHandler *ts_on_button_handler = &vehicle_handler.ts_on_button_handler;
 
-    // as suggested below, if the button is latched, we early return so that we don't touch the watchdog.
-    if (ts_on_button_handler->status.latched) {
-        // keep button low, as latching it while it's still pressed keeps it as pressed until we unlatch it.
-        ts_on_button_handler->status.pressed = false;
-        return VEHICLE_RC_OK;
-    }
-
-    // set the button as pressed after checking if it is latched
-    ts_on_button_handler->status.pressed = pressed;
-
-    // WARN: here if we hold the button after we go into timeout (which resets the watchdog and reports success), we would still
-    // report a success status (button has been pressed for long enough) even if we are not in the right FSM state,
-    // which implies we could report the button to have already been pressed for long enough even after not pressing it at all.
-    // a strategy could be latching the button so that pressing it doesn't to anything unless we "enable" it.
-
-    // first time pressing the button (the watchdog is neither running nor timed out)
-    if (pressed &&
-        !ecu_watchdogs_api_is_running(&ts_on_button_handler->watchdog) &&
-        !ecu_watchdogs_api_is_timed_out(&ts_on_button_handler->watchdog)) {
+    // If the button is pressed while released, start the watchdog
+    if (pressed && ts_on_button_handler->status == VEHICLE_TS_ON_BUTTON_STATUS_NONE) {
+        ts_on_button_handler->status = VEHICLE_TS_ON_BUTTON_STATUS_PRESSED;
         ecu_watchdogs_api_start(&ts_on_button_handler->watchdog);
     }
-    // we aren't or stopped pressing the button (so the watchdog was either running or not and couldn't be timed out)
-    else if (!pressed /* && ecu_watchdogs_api_is_running(&ts_on_button_handler->watchdog) */) {
+    // If the button is released, reset the status and the watchdog
+    else if (!pressed) {
+        ts_on_button_handler->status = VEHICLE_TS_ON_BUTTON_STATUS_NONE;
         ecu_watchdogs_api_reset(&ts_on_button_handler->watchdog);
     }
+    // A press while PRESSED, TRIGGERED or LOCKED is ignored
 
     return VEHICLE_RC_OK;
+}
+
+enum VehicleTsonButtonStatus vehicle_api_ts_on_button_get_status(void) {
+    return vehicle_handler.ts_on_button_handler.status;
+}
+
+void vehicle_api_ts_on_button_latch(void) {
+    struct VehicleTsonButtonHandler *ts_on_button_handler = &vehicle_handler.ts_on_button_handler;
+
+    if (ts_on_button_handler->status == VEHICLE_TS_ON_BUTTON_STATUS_PRESSED || ts_on_button_handler->status == VEHICLE_TS_ON_BUTTON_STATUS_TRIGGERED) {
+        ts_on_button_handler->status = VEHICLE_TS_ON_BUTTON_STATUS_LOCKED;
+        ecu_watchdogs_api_reset(&ts_on_button_handler->watchdog);
+    }
 }
 
 enum VehicleReturnCode vehicle_api_set_ptt(bool state) {
@@ -104,16 +91,4 @@ enum VehicleReturnCode vehicle_api_set_ptt(bool state) {
     }
 
     return vehicle_handler.ptt_control(state);
-}
-
-bool vehicle_api_is_ts_on_button_triggered(void) {
-    return vehicle_handler.ts_on_button_handler.status.triggered;
-}
-
-bool vehicle_api_is_ts_on_button_latched(void) {
-    return vehicle_handler.ts_on_button_handler.status.latched;
-}
-
-bool vehicle_api_is_ts_on_button_pressed(void) {
-    return vehicle_handler.ts_on_button_handler.status.pressed;
 }
