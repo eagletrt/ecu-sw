@@ -9,14 +9,12 @@
 #ifndef RASPBERRY_H
 #define RASPBERRY_H
 
-#include <stdbool.h>
-
 /*!
  * \brief Return codes for the raspberry module APIs
  */
 enum RaspberryReturnCode {
-    RASPBERRY_RC_OK,   /*!< Operation completed successfully */
-    RASPBERRY_RC_ERROR /*!< The requested operation failed or encountered an invalid state */
+    RASPBERRY_RC_OK,    /*!< Operation completed successfully */
+    RASPBERRY_RC_ERROR, /*!< The requested operation failed or encountered an invalid state */
 };
 
 /*!
@@ -41,9 +39,8 @@ typedef enum RaspberryReturnCode (*raspberry_pin_control_callback)(enum Raspberr
  * \brief Handler for the raspberry control module.
  */
 struct RaspberryHandler {
-    raspberry_pin_control_callback pin_control; /*!< Callback to control the raspberry's pin state */
-
+    raspberry_pin_control_callback pin_control;      /*!< Callback to control the raspberry's pin state */
     enum RaspberryControlPinState current_pin_state; /*!< Current state of raspberry's pin */
 };
 
-#endif
+#endif // RASPBERRY_H

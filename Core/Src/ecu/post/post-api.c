@@ -13,7 +13,6 @@
 #include "can-sender-tasks-api.h"
 #include "ecu-watchdogs-api.h"
 #include "flashing-api.h"
-#include "identity-api.h"
 #include "inverters-api.h"
 #include "pedals-api.h"
 #include "raspberry-api.h"
@@ -109,10 +108,6 @@ enum PostReturnCode post_api_do_init(struct PostConfig *post_config) {
     }
 
     if (shutdown_api_init(&post_config->shutdown_config) != SHUTDOWN_RC_OK) {
-        final_status = POST_RC_ERROR;
-    }
-
-    if (identity_api_init() != IDENTITY_RC_OK) {
         final_status = POST_RC_ERROR;
     }
 

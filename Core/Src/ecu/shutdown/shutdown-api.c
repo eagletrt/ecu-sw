@@ -16,7 +16,9 @@ enum ShutdownReturnCode shutdown_api_init(struct ShutdownConfig *config) {
 }
 
 enum ShutdownReturnCode shutdown_api_control_relay(enum ShutdownRelayState relay_state) {
-    if (shutdown_handler.config->control_relay == NULL) {
+    struct ShutdownConfig *config = shutdown_handler.config;
+
+    if (config == NULL || config->control_relay == NULL) {
         return SHUTDOWN_RC_NULL_POINTER; // Callback not set
     }
 
@@ -24,7 +26,9 @@ enum ShutdownReturnCode shutdown_api_control_relay(enum ShutdownRelayState relay
 }
 
 enum ShutdownReturnCode shutdown_api_run_conversion(void) {
-    if (shutdown_handler.config->run_conversion == NULL) {
+    struct ShutdownConfig *config = shutdown_handler.config;
+
+    if (config == NULL || config->run_conversion == NULL) {
         return SHUTDOWN_RC_NULL_POINTER;
     }
 

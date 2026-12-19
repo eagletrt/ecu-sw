@@ -43,7 +43,7 @@ static struct CanInvertersEphorusinverter1setpoints build_decode(enum EphorusWhe
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     ephorus_api_build_setpoints(&handle, wheel, &id, data);
 
-    union CanInvertersMessages msg = { 0 };
+    union CanInvertersMessage msg = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_deserialize_from_id((enum CanInvertersMessageFrameId)id, data, &msg));
     return msg.ephorusinverter1setpoints;
 }
@@ -149,10 +149,10 @@ void test_build_setpoints_positive_torque_drive_rail(void) {
     ephorus_api_set_torque(&handle, EPHORUS_WHEEL_FRONT_LEFT, 12.0f);
 
     struct CanInvertersEphorusinverter1setpoints s = build_decode(EPHORUS_WHEEL_FRONT_LEFT);
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, s.enableinverter, "Armed + running wheel must be enabled");
-    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 12.0f, s.torquelimitpositive, "Positive request => upper bound = request");
-    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 0.0f, s.torquelimitnegative, "Positive request => lower bound = 0");
-    TEST_ASSERT_EQUAL_INT16_MESSAGE(EPHORUS_DRIVE_SPEED_RPM, s.speedsetpoint, "Positive request => speed rail = 20000");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, s.enable_inverter, "Armed + running wheel must be enabled");
+    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 12.0f, s.torque_limit_positive, "Positive request => upper bound = request");
+    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 0.0f, s.torque_limit_negative, "Positive request => lower bound = 0");
+    TEST_ASSERT_EQUAL_INT16_MESSAGE(EPHORUS_DRIVE_SPEED_RPM, s.speed_setpoint, "Positive request => speed rail = 20000");
 }
 
 void test_build_setpoints_negative_torque_brake_rail(void) {
@@ -161,10 +161,10 @@ void test_build_setpoints_negative_torque_brake_rail(void) {
     ephorus_api_set_torque(&handle, EPHORUS_WHEEL_REAR_RIGHT, -8.0f);
 
     struct CanInvertersEphorusinverter1setpoints s = build_decode(EPHORUS_WHEEL_REAR_RIGHT);
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, s.enableinverter, "Armed + running wheel must be enabled");
-    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 0.0f, s.torquelimitpositive, "Negative request => upper bound = 0");
-    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, -8.0f, s.torquelimitnegative, "Negative request => lower bound = request");
-    TEST_ASSERT_EQUAL_INT16_MESSAGE(0, s.speedsetpoint, "Negative request => speed rail = 0");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, s.enable_inverter, "Armed + running wheel must be enabled");
+    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 0.0f, s.torque_limit_positive, "Negative request => upper bound = 0");
+    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, -8.0f, s.torque_limit_negative, "Negative request => lower bound = request");
+    TEST_ASSERT_EQUAL_INT16_MESSAGE(0, s.speed_setpoint, "Negative request => speed rail = 0");
 }
 
 void test_build_setpoints_disarmed_is_disabled_and_zero(void) {
@@ -173,9 +173,9 @@ void test_build_setpoints_disarmed_is_disabled_and_zero(void) {
     // never armed
 
     struct CanInvertersEphorusinverter1setpoints s = build_decode(EPHORUS_WHEEL_FRONT_LEFT);
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, s.enableinverter, "disarmed wheel must not enable");
-    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 0.0f, s.torquelimitpositive, "disarmed wheel must emit 0 torque upper bound");
-    TEST_ASSERT_EQUAL_INT16_MESSAGE(EPHORUS_DRIVE_SPEED_RPM, s.speedsetpoint, "disarmed wheel must still emit max speed rail");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, s.enable_inverter, "disarmed wheel must not enable");
+    TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.01f, 0.0f, s.torque_limit_positive, "disarmed wheel must emit 0 torque upper bound");
+    TEST_ASSERT_EQUAL_INT16_MESSAGE(EPHORUS_DRIVE_SPEED_RPM, s.speed_setpoint, "disarmed wheel must still emit max speed rail");
 }
 
 void test_build_setpoints_consumes_ack_and_reset_pulses_once(void) {
@@ -187,25 +187,25 @@ void test_build_setpoints_consumes_ack_and_reset_pulses_once(void) {
     ephorus_api_build_setpoints(&handle, EPHORUS_WHEEL_FRONT_LEFT, &id, data); // consumes acks
 
     struct CanInvertersEphorusinverter1setpoints second = build_decode(EPHORUS_WHEEL_FRONT_LEFT);
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, second.ackerr, "AckErr is a one-shot pulse");
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, second.reseterror, "ResetError is a one-shot pulse");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, second.ack_err, "AckErr is a one-shot pulse");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, second.reset_error, "ResetError is a one-shot pulse");
 }
 
 void test_handle_frame_decodes_wheel_outbound_a(void) {
-    ephorus_api_attach(&handle, EPHORUS_WHEEL_FRONT_LEFT);
+    ephorus_api_attach(&handle, EPHORUS_WHEEL_FRONT_RIGHT);
 
-    union CanInvertersMessages msg = {
-        .ephorusinverter1telemetrya.inverterstate = EPHORUS_STATE_DRIVE,
-        .ephorusinverter1telemetrya.inverterready = 1,
-        .ephorusinverter1telemetrya.torqueactual = 4.5f,
-        .ephorusinverter1telemetrya.temperaturemotor = 42.0f,
-        .ephorusinverter1telemetrya.temperaturepowerswitches = 55.0f,
+    union CanInvertersMessage msg = {
+        .ephorusinverter1telemetrya.inverter_state = CAN_INVERTERS_EPHORUSINVERTER1TELEMETRYA_INVERTER_STATE_DRIVE,
+        .ephorusinverter1telemetrya.inverter_ready = 1,
+        .ephorusinverter1telemetrya.torque_actual = 4.5f,
+        .ephorusinverter1telemetrya.temperature_motor = 42.0f,
+        .ephorusinverter1telemetrya.temperature_power_switches = 55.0f,
     };
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_serialize_from_id(CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSINVERTER1TELEMETRYA, &msg, data));
     ephorus_api_handle_frame(&handle, CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSINVERTER1TELEMETRYA, data);
 
-    const struct EphorusWheelTelemetry *t = ephorus_api_get_wheel_telemetry(&handle, EPHORUS_WHEEL_FRONT_LEFT);
+    const struct EphorusWheelTelemetry *t = ephorus_api_get_wheel_telemetry(&handle, EPHORUS_WHEEL_FRONT_RIGHT);
     TEST_ASSERT_EQUAL_MESSAGE(EPHORUS_STATE_DRIVE, t->state, "state must be decoded");
     TEST_ASSERT_TRUE_MESSAGE(t->ready, "ready must be decoded");
     TEST_ASSERT_FLOAT_WITHIN_MESSAGE(0.5f, 4.5f, t->torque_nm, "torque must be decoded");
@@ -214,44 +214,44 @@ void test_handle_frame_decodes_wheel_outbound_a(void) {
 }
 
 void test_handle_frame_decodes_wheel_outbound_b(void) {
-    ephorus_api_attach(&handle, EPHORUS_WHEEL_FRONT_RIGHT);
+    ephorus_api_attach(&handle, EPHORUS_WHEEL_FRONT_LEFT);
 
-    union CanInvertersMessages msg = {
-        .ephorusinverter1telemetryb.speedactual = -2500,
+    union CanInvertersMessage msg = {
+        .ephorusinverter1telemetryb.speed_actual = -2500,
     };
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_serialize_from_id(CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSINVERTER2TELEMETRYB, &msg, data));
     ephorus_api_handle_frame(&handle, CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSINVERTER2TELEMETRYB, data);
 
-    const struct EphorusWheelTelemetry *t = ephorus_api_get_wheel_telemetry(&handle, EPHORUS_WHEEL_FRONT_RIGHT);
+    const struct EphorusWheelTelemetry *t = ephorus_api_get_wheel_telemetry(&handle, EPHORUS_WHEEL_FRONT_LEFT);
     TEST_ASSERT_EQUAL_INT16_MESSAGE(-2500, t->speed_rpm, "speed must be decoded");
 }
 
 void test_handle_frame_routes_only_to_addressed_wheel(void) {
-    ephorus_api_attach(&handle, EPHORUS_WHEEL_FRONT_LEFT);
     ephorus_api_attach(&handle, EPHORUS_WHEEL_FRONT_RIGHT);
+    ephorus_api_attach(&handle, EPHORUS_WHEEL_FRONT_LEFT);
 
-    // Inverter 2 (front-right) OutboundB only.
-    union CanInvertersMessages msg = {
-        .ephorusinverter1telemetryb.speedactual = 999,
+    // Inverter 2 (front-left) OutboundB only.
+    union CanInvertersMessage msg = {
+        .ephorusinverter1telemetryb.speed_actual = 999,
     };
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_serialize_from_id(CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSINVERTER2TELEMETRYB, &msg, data));
     ephorus_api_handle_frame(&handle, CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSINVERTER2TELEMETRYB, data);
 
-    TEST_ASSERT_EQUAL_INT16_MESSAGE(999, ephorus_api_get_wheel_telemetry(&handle, EPHORUS_WHEEL_FRONT_RIGHT)->speed_rpm, "addressed wheel updates");
-    TEST_ASSERT_EQUAL_INT16_MESSAGE(0, ephorus_api_get_wheel_telemetry(&handle, EPHORUS_WHEEL_FRONT_LEFT)->speed_rpm, "other wheel is untouched");
+    TEST_ASSERT_EQUAL_INT16_MESSAGE(999, ephorus_api_get_wheel_telemetry(&handle, EPHORUS_WHEEL_FRONT_LEFT)->speed_rpm, "addressed wheel updates");
+    TEST_ASSERT_EQUAL_INT16_MESSAGE(0, ephorus_api_get_wheel_telemetry(&handle, EPHORUS_WHEEL_FRONT_RIGHT)->speed_rpm, "other wheel is untouched");
 }
 
 void test_handle_frame_decodes_general_telemetry(void) {
     ephorus_api_attach(&handle, EPHORUS_WHEEL_FRONT_LEFT);
 
-    union CanInvertersMessages msg = {
-        .ephorustelemetry.dclinkvoltage12actual = 560.0f,
-        .ephorustelemetry.dclinkvoltage34actual = 548.0f,
-        .ephorustelemetry.dclinkgood12 = 1,
-        .ephorustelemetry.dclinkgood34 = 0,
-        .ephorustelemetry.mirrorcontrolenable = 1,
+    union CanInvertersMessage msg = {
+        .ephorustelemetry.dc_link_voltage12_actual = 560.0f,
+        .ephorustelemetry.dc_link_voltage34_actual = 548.0f,
+        .ephorustelemetry.dc_link_good12 = 1,
+        .ephorustelemetry.dc_link_good34 = 0,
+        .ephorustelemetry.mirror_control_enable = 1,
     };
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_serialize_from_id(CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSTELEMETRY, &msg, data));
@@ -267,8 +267,8 @@ void test_handle_frame_decodes_general_telemetry(void) {
 
 void test_handle_frame_ignores_inactive_wheel(void) {
     // Wheel not attached: its telemetry must stay zeroed.
-    union CanInvertersMessages msg = {
-        .ephorusinverter1telemetryb.speedactual = 4321,
+    union CanInvertersMessage msg = {
+        .ephorusinverter1telemetryb.speed_actual = 4321,
     };
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_serialize_from_id(CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSINVERTER2TELEMETRYB, &msg, data));
@@ -283,8 +283,8 @@ void test_faults_per_inverter_latch_only_that_wheel(void) {
     ephorus_api_arm(&handle, EPHORUS_WHEEL_FRONT_LEFT);
     ephorus_api_arm(&handle, EPHORUS_WHEEL_FRONT_RIGHT);
 
-    union CanInvertersMessages msg = {
-        .ephoruserror.inverter2overcurrent = 1, // inverter 2 == front-right
+    union CanInvertersMessage msg = {
+        .ephoruserror.inverter2_overcurrent = 1, // inverter 2 == front-right
     };
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_serialize_from_id(CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSERROR, &msg, data));
@@ -304,8 +304,8 @@ void test_faults_global_hit_every_active_wheel(void) {
     enum EphorusInverterState expected_states[EPHORUS_WHEEL_COUNT] = { 0 };
     enum EphorusInverterState states[EPHORUS_WHEEL_COUNT] = { 0 };
 
-    union CanInvertersMessages msg = {
-        .ephoruserror.controldisabled = 1, // system-wide
+    union CanInvertersMessage msg = {
+        .ephoruserror.control_disabled = 1, // system-wide
     };
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_serialize_from_id(CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSERROR, &msg, data));
@@ -327,8 +327,8 @@ void test_faults_dc_bus_hit_only_that_pair(void) {
     }
 
     // DC bus "12" undervoltage affects wheels 0-1 only, not the "34" pair.
-    union CanInvertersMessages msg = {
-        .ephoruserror.inverter12dcundervoltage = 1,
+    union CanInvertersMessage msg = {
+        .ephoruserror.inverter12_dc_undervoltage = 1,
     };
     uint8_t data[EPHORUS_FRAME_DATA_SIZE] = { 0 };
     EAGLETRT_API_UNUSED(can_inverters_api_serialize_from_id(CAN_INVERTERS_MESSAGE_FRAME_ID_EPHORUSERROR, &msg, data));
