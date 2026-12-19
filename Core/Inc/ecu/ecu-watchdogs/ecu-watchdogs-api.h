@@ -1,5 +1,7 @@
 /*!
  * \file ecu-watchdogs-api.h
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
  * \brief Public API of the ECU watchdogs module, a wrapper of the watchdogs library sharing one pool for the whole ECU.
  */

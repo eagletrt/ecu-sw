@@ -1,3 +1,11 @@
+/*!
+ * \file flashing-api.h
+ * \date 2026-11-18
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
+ *
+ * \brief Public API of the flashing module.
+ */
+
 #ifndef FLASHING_API_H
 #define FLASHING_API_H
 

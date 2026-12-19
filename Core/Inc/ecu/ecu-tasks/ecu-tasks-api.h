@@ -1,5 +1,7 @@
 /*!
  * \file ecu-tasks-api.h
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
  * \brief Public API of the ECU tasks module, which runs the periodic ECU tasks.
  */

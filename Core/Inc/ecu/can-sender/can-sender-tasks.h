@@ -1,5 +1,7 @@
 /*!
  * \file can-sender-tasks.h
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
  * \brief Types used by the CAN sender tasks module.
  */

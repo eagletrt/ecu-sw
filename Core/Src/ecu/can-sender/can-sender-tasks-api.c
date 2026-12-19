@@ -1,5 +1,7 @@
 /*!
  * \file can-sender-tasks-api.c
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
  * \brief Implementation of the CAN sender tasks module.
  */

@@ -41,8 +41,8 @@ enum ShutdownState : uint8_t {
 };
 
 enum ShutdownRelayState : uint8_t {
-    SHUTDOWN_RELAY_STATE_OPEN,
-    SHUTDOWN_RELAY_STATE_CLOSED,
+    SHUTDOWN_RELAY_STATE_OPEN,   /*!< Open the shutdown relay */
+    SHUTDOWN_RELAY_STATE_CLOSED, /*!< Close the shutdown relay */
 };
 
 /*!
@@ -75,7 +75,7 @@ struct ShutdownConfig {
  * \brief Handler that hold status of the shutdown line.
  */
 struct ShutdownHandler {
-    struct ShutdownConfig *config;
+    struct ShutdownConfig *config;       /*!< The configuration of the module */
     float voltages[SHUTDOWN_NAME_COUNT]; /*!< Array to hold the voltage readings for each shutdown line position. */
     uint32_t last_tick_ms_can_send;      /*!< The last tick in milliseconds when the voltages were sent over CAN. */
 };

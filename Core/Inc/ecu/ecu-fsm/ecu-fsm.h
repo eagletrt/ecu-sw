@@ -25,31 +25,31 @@ typedef uint32_t (*ecu_fsm_get_tick_callback)(void);
  * \brief The ID of all the states of the FSM.
  */
 enum EcuFsmStateId : uint8_t {
-    ECU_FSM_STATE_INIT,
-    ECU_FSM_STATE_FATAL,
-    ECU_FSM_STATE_IDLE,
-    ECU_FSM_STATE_FLASH,
-    ECU_FSM_STATE_PAUSE,
-    ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE,
-    ECU_FSM_STATE_AS_OFF,
-    ECU_FSM_STATE_WAIT_DRIVER,
-    ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE,
-    ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE,
-    ECU_FSM_STATE_DRIVING,
-    ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE,
-    ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE,
-    ECU_FSM_STATE_AS_READY,
-    ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE,
-    ECU_FSM_STATE_AS_EMERGENCY,
-    ECU_FSM_STATE_AS_R2D,
-    ECU_FSM_STATE_AS_DRIVING,
-    ECU_FSM_STATE_AS_FINISHED,
-    ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE,
-    ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE,
-    ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE,
-    ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE,
-    ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE,
-    ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE,
+    ECU_FSM_STATE_INIT,                           /*!< Init state */
+    ECU_FSM_STATE_FATAL,                          /*!< Fatal state */
+    ECU_FSM_STATE_IDLE,                           /*!< Idle state */
+    ECU_FSM_STATE_FLASH,                          /*!< Flash state */
+    ECU_FSM_STATE_PAUSE,                          /*!< Pause state */
+    ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE,       /*!< Manual, wait TS precharge state */
+    ECU_FSM_STATE_AS_OFF,                         /*!< AS OFF state */
+    ECU_FSM_STATE_WAIT_DRIVER,                    /*!< Wait driver state */
+    ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE,       /*!< Manual, wait TS discharge state */
+    ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE,         /*!< Manual, wait inverters enable state */
+    ECU_FSM_STATE_DRIVING,                        /*!< Driving state */
+    ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE,        /*!< Manual, wait inverters disable state */
+    ECU_FSM_STATE_AS_OFF_WAIT_TS_PRECHARGE,       /*!< AS OFF, wait TS precharge state */
+    ECU_FSM_STATE_AS_READY,                       /*!< AS ready state */
+    ECU_FSM_STATE_AS_READY_WAIT_INV_ENABLE,       /*!< AS ready, wait inverters enable state */
+    ECU_FSM_STATE_AS_EMERGENCY,                   /*!< AS emergency state */
+    ECU_FSM_STATE_AS_R2D,                         /*!< AS ready-to-drive state */
+    ECU_FSM_STATE_AS_DRIVING,                     /*!< AS driving state */
+    ECU_FSM_STATE_AS_FINISHED,                    /*!< AS finished state */
+    ECU_FSM_STATE_AS_OFF_WAIT_TS_DISCHARGE,       /*!< AS OFF, wait TS discharge state */
+    ECU_FSM_STATE_AS_READY_WAIT_INV_DISABLE,      /*!< AS ready, wait inverters disable state */
+    ECU_FSM_STATE_AS_FINISHED_WAIT_INV_DISABLE,   /*!< AS finished, wait inverters disable state */
+    ECU_FSM_STATE_AS_FINISHED_WAIT_TS_DISCHARGE,  /*!< AS finished, wait TS discharge state */
+    ECU_FSM_STATE_AS_EMERGENCY_WAIT_INV_DISABLE,  /*!< AS emergency, wait inverters disable state */
+    ECU_FSM_STATE_AS_EMERGENCY_WAIT_TS_DISCHARGE, /*!< AS emergency, wait TS discharge state */
     ECU_FSM_STATE_COUNT,
 };
 
@@ -57,8 +57,8 @@ enum EcuFsmStateId : uint8_t {
  * \brief Return codes for the FSM functions.
  */
 enum EcuFsmReturnCode {
-    ECU_FSM_RC_OK,
-    ECU_FSM_RC_ERROR,
+    ECU_FSM_RC_OK,    /*!< Operation completed successfully */
+    ECU_FSM_RC_ERROR, /*!< An error has occourred */
 };
 
 /*!
@@ -66,17 +66,19 @@ enum EcuFsmReturnCode {
  *        Used to regulate actions that should happen within a certain time from entering a particular state.
  */
 enum EcuFsmWatchdogId : uint8_t {
-    ECU_FSM_WATCHDOG_WAIT_TS_PRECHARGE,
-    ECU_FSM_WATCHDOG_INVERTER_ENABLE,
+    ECU_FSM_WATCHDOG_WAIT_TS_PRECHARGE, /*!< Wait precharge watchdog */
+    ECU_FSM_WATCHDOG_INVERTER_ENABLE,   /*!< Inverter enable watchdog */
     ECU_FSM_WATCHDOG_COUNT,
 };
 
 /*!
  * \brief Information about the FSM.
+ *
+ * \note Derived from the ECU's FSM state.
  */
 struct EcuFsmInfo {
-    enum CanPrimaryAsStatus as_status;
-    enum CanPrimaryKrakenStatus kraken_status;
+    enum CanPrimaryAsStatus as_status;         /*<! The status of the autonomous system */
+    enum CanPrimaryKrakenStatus kraken_status; /*!< The status of the car */
 };
 
 /*!

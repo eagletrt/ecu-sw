@@ -1,5 +1,7 @@
 /*!
  * \file can-sender-tasks-api.h
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
  * \brief Public API of the CAN sender tasks module, which sends CAN messages periodically.
  */

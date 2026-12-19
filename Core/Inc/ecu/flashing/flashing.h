@@ -1,3 +1,11 @@
+/*!
+ * \file flashing.h
+ * \date 2026-11-18
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
+ *
+ * \brief Types used by the flashing module.
+ */
+
 #ifndef FLASHING_H
 #define FLASHING_H
 

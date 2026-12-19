@@ -1,5 +1,7 @@
 /*!
  * \file ecu-tasks.h
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
  * \brief Types used by the ECU tasks module.
  */

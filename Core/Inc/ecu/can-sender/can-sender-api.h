@@ -1,5 +1,8 @@
 /*!
  * \file can-sender-api.h
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
+ *
  * \brief Public API of the CAN sender module, which builds the messages sent by the ECU.
  */
 

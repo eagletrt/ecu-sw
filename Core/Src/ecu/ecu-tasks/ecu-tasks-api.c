@@ -1,5 +1,7 @@
 /*!
  * \file ecu-tasks-api.c
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
  * \brief Implementation of the ECU tasks module.
  */

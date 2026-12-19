@@ -1,5 +1,7 @@
 /*!
  * \file ecu-watchdogs.h
+ * \date 2026-12-12
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
  *
  * \brief Types used by the ECU watchdogs module.
  */
@@ -8,8 +10,6 @@
 #define ECU_WATCHDOGS_H
 
 #include <stdint.h>
-
-#include "watchdogs.h"
 
 /*!
  * \brief Return codes of the ECU watchdogs module.

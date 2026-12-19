@@ -47,18 +47,18 @@ struct PostConfig {
     /* --- CAN Communication configurations --- */
     struct CanCommunicationNetworkConfig can_networks[CAN_COMMUNICATION_NETWORK_COUNT]; /*!< Explicit configuration blocks for the system's physical CAN networks. */
 
-    struct CanSenderTasksConfig can_sender_tasks_config;
+    struct CanSenderTasksConfig can_sender_tasks_config; /*!< Configuration of the CAN sender tasks module */
 
-    struct EcuTasksConfig ecu_tasks_config;
+    struct EcuTasksConfig ecu_tasks_config; /*!< Configuration of the ECU tasks module */
 
-    ecu_watchdogs_get_tick_callback ecu_watchdogs_get_tick;
+    ecu_watchdogs_get_tick_callback ecu_watchdogs_get_tick; /*!< Configuration of the ECU watchdogs module */
 
     /* --- RaspberryPi callbacks --- */
     raspberry_pin_control_callback raspberry_pin_control;  /*!< Callback to control physical hardware state pins on the Raspberry Pi interface. */
     enum RaspberryControlPinState raspberry_initial_state; /*!< Dynamic initialization state requested for the RaspberryPi at boot. */
 
     /* --- Shutdown config --- */
-    struct ShutdownConfig shutdown_config;
+    struct ShutdownConfig shutdown_config; /*!< Configuration of the shutdown module */
 
     /* --- Pedals callbacks --- */
     pedals_get_tick_callback pedals_get_tick; /*!< Callback to retrieve the current tick count from the pedals module. */
@@ -75,7 +75,7 @@ struct PostConfig {
     /* --- Lights callbacks --- */
     lights_set_state_callback lights_set_state; /*!< Callback to set the state of the vehicle's lights. */
 
-    flashing_system_reset_callback flashing_system_reset;
+    flashing_system_reset_callback flashing_system_reset; /*!< Callback to reset the system from the flashing module */
 };
 
 #endif
