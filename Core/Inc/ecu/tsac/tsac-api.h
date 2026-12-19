@@ -14,7 +14,7 @@
  * \retval TSAC_RC_OK on success.
  * \retval TSAC_RC_ERROR if an error occurs during initialization.
  */
-enum TsacReturnCode tsac_api_init(tsac_get_tick_callback get_tick);
+enum TsacReturnCode tsac_api_init(void);
 
 /*!
  * \brief Sets the internal tractive system voltage safety evaluation flag.

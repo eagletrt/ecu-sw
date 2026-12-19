@@ -17,8 +17,6 @@
 #include "lights.h"
 #include "raspberry.h"
 #include "shutdown.h"
-#include "pedals.h"
-#include "tsac.h"
 #include "vehicle.h"
 #include "ecu-tasks.h"
 #include "ecu-watchdogs.h"
@@ -59,9 +57,6 @@ struct PostConfig {
 
     /* --- Shutdown config --- */
     struct ShutdownConfig shutdown_config; /*!< Configuration of the shutdown module */
-
-    /* --- TSAC callbacks --- */
-    tsac_get_tick_callback tsac_get_tick; /*!< Callback to retrieve the current tick count from the TSAC module. */
 
     /* --- Inverters callbacks --- */
     inverters_get_tick_callback inverters_get_tick; /*!< Callback to retrieve the current tick count for the inverters RX timeout. */

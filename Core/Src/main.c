@@ -206,7 +206,6 @@ int main(void) {
             .control_relay = gpio_shutdown_control_relay,
             .run_conversion = adc_shutdown_run_conversion,
         },
-        .tsac_get_tick = HAL_GetTick,
         .inverters_get_tick = HAL_GetTick,
         .vehicle_ptt_control = gpio_set_ptt,
         .lights_set_state = gpio_set_light_state,
