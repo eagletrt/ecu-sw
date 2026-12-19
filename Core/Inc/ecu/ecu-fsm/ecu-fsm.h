@@ -15,13 +15,6 @@
 #include "can-primary.h"
 
 /*!
- * \brief Type definiton for a function that returns the current tick.
- *
- * \return The current tick.
- */
-typedef uint32_t (*ecu_fsm_get_tick_callback)(void);
-
-/*!
  * \brief The ID of all the states of the FSM.
  */
 enum EcuFsmStateId : uint8_t {

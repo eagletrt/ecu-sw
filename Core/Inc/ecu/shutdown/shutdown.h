@@ -77,7 +77,6 @@ struct ShutdownConfig {
 struct ShutdownHandler {
     struct ShutdownConfig *config;       /*!< The configuration of the module */
     float voltages[SHUTDOWN_NAME_COUNT]; /*!< Array to hold the voltage readings for each shutdown line position. */
-    uint32_t last_tick_ms_can_send;      /*!< The last tick in milliseconds when the voltages were sent over CAN. */
 };
 
 #endif // SHUTDOWN_H
