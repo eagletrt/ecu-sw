@@ -16,20 +16,22 @@
 /*!
  * \brief Initializes the vehicle module.
  *
- * \details Stores the PTT callback, sets the TS ON button to NONE and initializes its hold timer.
+ * \details Stores the PTT callback, sets the TS ON button to NONE, initializes its hold timer
+ *     and starts its message timeout.
  *
  * \param ptt_control A callback that drives the PTT output pin.
  *
  * \retval VEHICLE_RC_OK on success.
  * \retval VEHICLE_RC_NULL_POINTER if \p ptt_control is NULL.
- * \retval VEHICLE_RC_ERROR if the hold timer could not be initialized.
+ * \retval VEHICLE_RC_ERROR if a watchdog could not be initialized or started.
  */
 enum VehicleReturnCode vehicle_api_init(vehicle_ptt_control_callback ptt_control);
 
 /*!
  * \brief Handle the TS ON button press from the steering wheel.
  *
- * \details A press only counts while the status is NONE. A release always moves to NONE.
+ * \details Call it for every button frame, as it also feeds the message timeout.
+ *     A press only counts while the status is NONE. A release always moves to NONE.
  *
  * \param[in] pressed true if the button has been pressed, false if released.
  *

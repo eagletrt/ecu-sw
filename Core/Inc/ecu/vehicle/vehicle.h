@@ -38,15 +38,17 @@ typedef enum VehicleReturnCode (*vehicle_ptt_control_callback)(bool state);
  *     callers read: only \ref VEHICLE_TS_ON_BUTTON_STATUS_PRESSED and
  *     \ref VEHICLE_TS_ON_BUTTON_STATUS_TRIGGERED mean the button asks for something.
  *
- *     | Status    | press                  | release      | 2 s timeout | latch     |
- *     |-----------|------------------------|--------------|-------------|-----------|
- *     | NONE      | PRESSED, start timer   | -            | -           | -         |
- *     | PRESSED   | - (repeated frame)     | NONE         | TRIGGERED   | LOCKED    |
- *     | TRIGGERED | -                      | NONE         | -           | LOCKED    |
- *     | LOCKED    | - (ignored)            | NONE         | -           | -         |
+ *     | Status    | press                  | release      | 2 s timeout | latch     | message timeout |
+ *     |-----------|------------------------|--------------|-------------|-----------|-----------------|
+ *     | NONE      | PRESSED, start timer   | -            | -           | -         | -               |
+ *     | PRESSED   | - (repeated frame)     | NONE         | TRIGGERED   | LOCKED    | NONE            |
+ *     | TRIGGERED | -                      | NONE         | -           | LOCKED    | NONE            |
+ *     | LOCKED    | - (ignored)            | NONE         | -           | -         | NONE            |
  *
- *     Every release and every latch resets the timer, so it is idle whenever the status is
- *     NONE or LOCKED.
+ *     Every release, latch and message timeout resets the hold timer, so it is idle whenever
+ *     the status is NONE or LOCKED. The message timeout fires when no button frame arrives
+ *     for 3 cycles: it acts as a release, so a held button counts as a new press once the
+ *     frames come back.
  */
 enum VehicleTsonButtonStatus {
     VEHICLE_TS_ON_BUTTON_STATUS_NONE,      /*!< Released, nothing requested. */
@@ -56,11 +58,12 @@ enum VehicleTsonButtonStatus {
 };
 
 /*!
- * \brief TS ON button state and its hold timer.
+ * \brief TS ON button state and its timers.
  */
 struct VehicleTsonButtonHandler {
     enum VehicleTsonButtonStatus status; /*!< Current button state, see \ref VehicleTsonButtonStatus. */
-    struct Watchdog watchdog;            /*!< Times the hold; its timeout moves PRESSED to TRIGGERED. */
+    struct Watchdog press_watchdog;      /*!< Times the hold; its timeout moves PRESSED to TRIGGERED. */
+    struct Watchdog timeout_watchdog;    /*!< Fed by every button frame; its timeout releases the button. */
 };
 
 /*!
