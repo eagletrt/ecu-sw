@@ -1346,13 +1346,7 @@ EAGLETRT_STATIC const struct State states[] = {
  */
 /*! @{ */
 
-enum EcuFsmReturnCode ecu_fsm_api_init(struct EcuFsmConfig *config) {
-    if (config == NULL || config->get_tick == NULL) {
-        return ECU_FSM_RC_NULL_POINTER;
-    }
-
-    ecu_fsm_handler.config = config;
-
+enum EcuFsmReturnCode ecu_fsm_api_init(void) {
     if (fsm_api_init(&ecu_fsm_handler.internal_handler, states, ECU_FSM_STATE_COUNT, ECU_FSM_STATE_INIT) != FSM_RC_OK) {
         return ECU_FSM_RC_ERROR;
     }

@@ -227,11 +227,7 @@ int main(void) {
     HAL_CAN_Start(&hcan2);
     HAL_CAN_Start(&hcan3);
 
-    struct EcuFsmConfig fsm_config = {
-        .get_tick = HAL_GetTick,
-    };
-
-    ecu_fsm_api_init(&fsm_config);
+    ecu_fsm_api_init();
 
     // single call run_state to verify POST
     ecu_fsm_api_run(&post_configuration);

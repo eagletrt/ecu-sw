@@ -58,7 +58,6 @@ enum EcuFsmStateId : uint8_t {
  */
 enum EcuFsmReturnCode {
     ECU_FSM_RC_OK,
-    ECU_FSM_RC_NULL_POINTER,
     ECU_FSM_RC_ERROR,
 };
 
@@ -73,13 +72,6 @@ enum EcuFsmWatchdogId : uint8_t {
 };
 
 /*!
- * \brief Configuration for the FSM. Contains useful callbacks.
- */
-struct EcuFsmConfig {
-    ecu_fsm_get_tick_callback get_tick;
-};
-
-/*!
  * \brief Information about the FSM.
  */
 struct EcuFsmInfo {
@@ -88,12 +80,11 @@ struct EcuFsmInfo {
 };
 
 /*!
- * \brief Handler of the FSM. Mainly contains it's data.
+ * \brief Handler of the FSM.
  */
 struct EcuFsmHandler {
     struct FSMHandler internal_handler;
     struct EcuFsmInfo info;
-    struct EcuFsmConfig *config;
 };
 
 #endif // ECU_FSM_H

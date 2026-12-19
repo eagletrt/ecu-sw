@@ -16,7 +16,7 @@
  *
  * \param[in] config Configuration for the FSM
  */
-enum EcuFsmReturnCode ecu_fsm_api_init(struct EcuFsmConfig *config);
+enum EcuFsmReturnCode ecu_fsm_api_init(void);
 
 /*!
  * \brief Run the FSM.
