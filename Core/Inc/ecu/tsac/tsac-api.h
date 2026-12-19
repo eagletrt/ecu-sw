@@ -68,14 +68,6 @@ enum TsacReturnCode tsac_api_set_tsac_status(enum CanPrimaryTsacMainboardStatus 
 enum CanPrimaryTsacMainboardStatus tsac_api_get_tsac_status(void);
 
 /*!
- * \brief Periodically checks and updates the TSAC status based on the specified tick interval.
- *
- * \retval TSAC_RC_OK on success.
- * \retval TSAC_RC_ERROR if an error occurs during the periodic check.
- */
-enum TsacReturnCode tsac_api_periodically_require_tsac_status(void);
-
-/*!
  * \brief Checks if the TSAC status has timed out based on the last received timestamp.
  *
  * \return True if the TSAC status has timed out, false otherwise.

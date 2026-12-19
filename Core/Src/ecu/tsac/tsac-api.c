@@ -49,7 +49,6 @@ enum TsacReturnCode tsac_api_set_tsac_status(enum CanPrimaryTsacMainboardStatus 
         return TSAC_RC_ERROR; // Invalid status, do not update
     }
 
-    tsac_handler.last_status_received_tick = tsac_handler.get_tick();
     tsac_handler.tsac_status = status;
 
     return TSAC_RC_OK;
@@ -57,30 +56,6 @@ enum TsacReturnCode tsac_api_set_tsac_status(enum CanPrimaryTsacMainboardStatus 
 
 enum CanPrimaryTsacMainboardStatus tsac_api_get_tsac_status(void) {
     return tsac_handler.tsac_status;
-}
-
-enum TsacReturnCode tsac_api_periodically_require_tsac_status(void) {
-    EAGLETRT_STATIC uint32_t last_tick = 0;
-
-    if (tsac_handler.get_tick == NULL) {
-        return TSAC_RC_ERROR;
-    }
-
-    uint32_t tick = tsac_handler.get_tick();
-
-    if ((tick - last_tick) >= can_primary_cycle_time_bmsset) {
-        last_tick = tick;
-        union CanPrimaryMessage msg = { 0 };
-        msg.bmsset.status = tsac_handler.ts_state_to_require;
-        struct CanCommunicationFrame frame = { 0 };
-        if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET, &msg, frame.data) >= 0) {
-            frame.id = CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET;
-            frame.length = can_primary_byte_size_bmsset;
-            can_communication_api_add_to_tx(CAN_COMMUNICATION_NETWORK_PRIMARY, &frame);
-        }
-    }
-
-    return TSAC_RC_OK;
 }
 
 bool tsac_api_is_tsac_status_timeout(void) {

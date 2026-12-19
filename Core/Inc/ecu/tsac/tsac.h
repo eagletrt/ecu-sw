@@ -33,11 +33,6 @@ struct TsacHandler {
     enum CanPrimaryTsacMainboardStatus tsac_status;
 
     /*!
-     * \brief Timestamp of the last received TSAC status message.
-     */
-    uint32_t last_status_received_tick;
-
-    /*!
      * \brief Callback function to retrieve the current system tick count.
      */
     tsac_get_tick_callback get_tick;

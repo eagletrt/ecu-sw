@@ -492,8 +492,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *context) {
             prv_ecu_fsm_transition_to(ECU_FSM_STATE_FATAL);
         }
     }
-
-    tsac_api_periodically_require_tsac_status();
 }
 
 /*!
@@ -575,8 +573,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *context) {
         buzzer_api_reset(BUZZER_TYPE_R2D);
         precharge_started = false;
     }
-
-    tsac_api_periodically_require_tsac_status();
 }
 
 /*!
@@ -617,16 +613,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *context) {
         logger_api_log(LOGGER_LEVEL_INFO, "FSM: TS ON and pedal pressed. Moving to INV ENABLE.");
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE);
     }
-
-    /*
-    if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_WAIT_DRIVER) {
-        tson_first_press_tick = 0;
-        state_entered = false;
-        ignore_button_until_release = false;
-    }
-    */
-
-    tsac_api_periodically_require_tsac_status();
 }
 
 /*!
@@ -650,8 +636,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_discharge(void *context) {
         shutdown_api_control_relay(SHUTDOWN_RELAY_STATE_OPEN);
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_IDLE);
     }
-
-    tsac_api_periodically_require_tsac_status();
 }
 
 /*!
@@ -726,8 +710,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *context) {
     if (ecu_fsm_handler.internal_handler.requested_state != ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE) {
         buzzer_api_reset(BUZZER_TYPE_R2D);
     }
-
-    tsac_api_periodically_require_tsac_status();
 }
 
 /*!
@@ -780,8 +762,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *context) {
         inverters_api_set_torque(EPHORUS_WHEEL_FRONT_LEFT, requested_torque);
         inverters_api_set_torque(EPHORUS_WHEEL_FRONT_RIGHT, requested_torque);
     }
-
-    tsac_api_periodically_require_tsac_status();
 }
 
 /*!
@@ -811,8 +791,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_disable(void *context) {
         inverters_api_disarm(EPHORUS_WHEEL_REAR_LEFT);
         inverters_api_disarm(EPHORUS_WHEEL_REAR_RIGHT);
     }
-
-    tsac_api_periodically_require_tsac_status();
 }
 
 /*!
