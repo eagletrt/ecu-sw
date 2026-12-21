@@ -18,42 +18,6 @@
 #include "temperatures-api.h"
 
 /*!
- * \brief Clear a primary network message, preserving its frame identifier.
- *
- * \param[in, out] message Message to reset.
- */
-EAGLETRT_STATIC void prv_can_sender_reset_message_primary(struct CanSenderPrimaryMessage *message) {
-    const enum CanPrimaryMessageFrameId id = message->id;
-
-    memset(message, 0, sizeof(*message));
-    message->id = id;
-}
-
-/*!
- * \brief Clear a secondary network message, preserving its frame identifier.
- *
- * \param[in, out] message Message to reset.
- */
-EAGLETRT_STATIC void prv_can_sender_reset_message_secondary(struct CanSenderSecondaryMessage *message) {
-    const enum CanSecondaryMessageFrameId id = message->id;
-
-    memset(message, 0, sizeof(*message));
-    message->id = id;
-}
-
-/*!
- * \brief Clear an inverters network message, preserving its frame identifier.
- *
- * \param[in, out] message Message to reset.
- */
-EAGLETRT_STATIC void prv_can_sender_reset_message_inverters(struct CanSenderInvertersMessage *message) {
-    const enum CanInvertersMessageFrameId id = message->id;
-
-    memset(message, 0, sizeof(*message));
-    message->id = id;
-}
-
-/*!
  * \brief Clear a message according to its network, preserving network and frame identifier.
  *
  * \details Messages with an unknown network are left unchanged.
@@ -61,26 +25,22 @@ EAGLETRT_STATIC void prv_can_sender_reset_message_inverters(struct CanSenderInve
  * \param[in, out] message Message to reset.
  */
 EAGLETRT_STATIC void prv_can_sender_reset_message(struct CanSenderMessage *message) {
-    const enum CanCommunicationNetwork network = message->network;
-
     switch (message->network) {
         case CAN_COMMUNICATION_NETWORK_PRIMARY:
-            prv_can_sender_reset_message_primary(&message->primary);
+            memset(&message->primary.payload, 0, sizeof(message->primary.payload));
             break;
 
         case CAN_COMMUNICATION_NETWORK_SECONDARY:
-            prv_can_sender_reset_message_secondary(&message->secondary);
+            memset(&message->secondary.payload, 0, sizeof(message->secondary.payload));
             break;
 
         case CAN_COMMUNICATION_NETWORK_INVERTER:
-            prv_can_sender_reset_message_inverters(&message->inverters);
+            memset(&message->inverters.payload, 0, sizeof(message->inverters.payload));
             break;
 
         default:
             break;
     }
-
-    message->network = network;
 }
 
 /*!
