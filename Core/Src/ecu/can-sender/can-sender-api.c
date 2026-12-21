@@ -7,7 +7,6 @@
  */
 
 #include <string.h>
-#include <time.h>
 
 #include "can-sender-api.h"
 #include "ecu-fsm-api.h"

@@ -13,9 +13,9 @@
 
 /*! \brief Period of the FSM task in milliseconds. */
 constexpr uint16_t ecu_tasks_fsm_period_ms = 1U;
-/*! \brief Period of the CAN transmission tasks in milliseconds. */
+/*! \brief Period of the CAN transmission task in milliseconds. */
 constexpr uint16_t ecu_tasks_can_tx_period_ms = 1U;
-/*! \brief Period of the CAN reception tasks in milliseconds. */
+/*! \brief Period of the CAN reception task in milliseconds. */
 constexpr uint16_t ecu_tasks_can_rx_period_ms = 1U;
 /*! \brief Period of the ADC conversion task in milliseconds. */
 constexpr uint16_t ecu_tasks_adc_period_ms = 100U;

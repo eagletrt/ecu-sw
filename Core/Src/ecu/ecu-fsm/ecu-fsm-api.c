@@ -292,10 +292,12 @@ EAGLETRT_STATIC void prv_ecu_fsm_log_and_update_info_on_state_change(void) {
 /*!
  * \brief Request a transition to the given state
  *
+ * \details If a transition to FATAL is requested, the FSM becomes "latched" into that state.
+ *
  * \param[in] state The state to transition to
  *
  * \retval ECU_FSM_RC_OK on success
- * \retval ECU_FSM_RC_ERROR if the transition is not allowed
+ * \retval ECU_FSM_RC_INVALID_TRANSITION if the transition is invalid or if the state is latched to FATAL
  */
 EAGLETRT_STATIC enum EcuFsmReturnCode prv_ecu_fsm_transition_to(enum EcuFsmStateId state) {
     if (ecu_fsm_handler.internal_handler.requested_state == ECU_FSM_STATE_FATAL && state != ECU_FSM_STATE_FATAL) {
@@ -303,7 +305,7 @@ EAGLETRT_STATIC enum EcuFsmReturnCode prv_ecu_fsm_transition_to(enum EcuFsmState
     }
 
     if (fsm_api_transition_to(&ecu_fsm_handler.internal_handler, state) != FSM_RC_OK) {
-        return ECU_FSM_RC_ERROR;
+        return ECU_FSM_RC_INVALID_TRANSITION;
     }
 
     // consume the TS ON button request if we change state

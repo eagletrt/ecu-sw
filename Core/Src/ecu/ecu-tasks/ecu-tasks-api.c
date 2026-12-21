@@ -30,7 +30,7 @@ EAGLETRT_STATIC void prv_ecu_tasks_fsm_run(uint8_t task_id) {
 }
 
 /*!
- * \brief Task function that sends the queued frames of the task's network.
+ * \brief Task function that sends the queued frames of all the networks.
  *
  * \param[in] task_id Unused.
  */
@@ -43,7 +43,7 @@ EAGLETRT_STATIC void prv_ecu_tasks_can_tx(uint8_t task_id) {
 }
 
 /*!
- * \brief Task function that processes the received frames of the task's network.
+ * \brief Task function that processes the received frames of all the networks.
  *
  * \param[in] task_id Unused.
  */
