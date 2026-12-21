@@ -39,7 +39,6 @@ enum CanSenderTasksReturnCode can_sender_tasks_api_routine(void);
  * \brief Disable or enable all the tasks with a given priority.
  *
  * \details All matching tasks are processed even if one of them fails.
- * Network and priority silencing share the same enabled state, so the last call wins.
  *
  * \pre The module has been initialized successfully.
  *
@@ -50,22 +49,5 @@ enum CanSenderTasksReturnCode can_sender_tasks_api_routine(void);
  * \retval CAN_SENDER_TASKS_RC_ERROR At least one task could not be changed.
  */
 enum CanSenderTasksReturnCode can_sender_tasks_api_silence_by_priority(enum CanSenderTasksPriority priority, bool silence);
-
-/*!
- * \brief Disable or enable all the tasks sending on a given network.
- *
- * \details All matching tasks are processed even if one of them fails.
- * Network and priority silencing share the same enabled state, so the last call wins.
- *
- * \pre The module has been initialized successfully.
- *
- * \param[in] network Network of the tasks to change.
- * \param[in] silence True to disable the tasks, false to enable them.
- *
- * \retval CAN_SENDER_TASKS_RC_OK All matching tasks have been changed.
- * \retval CAN_SENDER_TASKS_RC_NULL_POINTER The module has not been initialized.
- * \retval CAN_SENDER_TASKS_RC_ERROR At least one task could not be changed.
- */
-enum CanSenderTasksReturnCode can_sender_tasks_api_silence_by_network(enum CanCommunicationNetwork network, bool silence);
 
 #endif // CAN_SENDER_TASKS_API_H

@@ -45,42 +45,4 @@ enum CanSenderReturnCode {
     CAN_SENDER_RC_ERROR,           /*!< Generic error */
 };
 
-/*!
- * \brief Message to be sent on the primary CAN network.
- */
-struct CanSenderPrimaryMessage {
-    enum CanPrimaryMessageFrameId id; /*!< CAN frame identifier */
-    union CanPrimaryMessage payload;  /*!< Payload of the message */
-};
-
-/*!
- * \brief Message to be sent on the secondary CAN network.
- */
-struct CanSenderSecondaryMessage {
-    enum CanSecondaryMessageFrameId id; /*!< CAN frame identifier */
-    union CanSecondaryMessage payload;  /*!< Payload of the message */
-};
-
-/*!
- * \brief Message to be sent on the inverters CAN network.
- */
-struct CanSenderInvertersMessage {
-    enum CanInvertersMessageFrameId id; /*!< CAN frame identifier */
-    union CanInvertersMessage payload;  /*!< Payload of the message */
-};
-
-/*!
- * \brief Generic message for any of the CAN networks.
- *
- * \details The network field selects which member of the message union is valid.
- */
-struct CanSenderMessage {
-    union {
-        struct CanSenderPrimaryMessage primary;     /*!< Valid for the primary network */
-        struct CanSenderSecondaryMessage secondary; /*!< Valid for the secondary network */
-        struct CanSenderInvertersMessage inverters; /*!< Valid for the inverters network */
-    }; /*!< Network specific message */
-    enum CanCommunicationNetwork network; /*!< CAN network of the message */
-};
-
 #endif // CAN_SENDER_H

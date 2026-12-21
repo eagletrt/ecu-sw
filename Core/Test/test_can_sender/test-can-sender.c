@@ -4,10 +4,10 @@
  * \date 2026-12-19
  *
  * \brief Unit tests using FFF for testing the CAN sender module.
- * \details Covers the message builder (can-sender-api) and the periodic sender
- *     (can-sender-tasks-api). The sender runs on a fake tick with the real builders, and
- *     frames go through the real can-communication queues to a fake send callback, which
- *     records what each message sent.
+ * \details Covers the message builder and sender (can-sender-api) and the periodic sender
+ *     (can-sender-tasks-api). Messages are private to the sender, so the tests observe them as
+ *     frames: they go through the real can-communication queues to a fake send callback, which
+ *     records them, and are decoded with libcan.
  */
 
 #include "unity.h"
@@ -15,6 +15,7 @@
 #include "can-sender-api.h"
 #include "can-sender-tasks-api.h"
 #include "can-communication-api.h"
+#include "can-primary-api.h"
 #include "ecu-fsm-api.h"
 #include "ecu-version.h"
 #include "inverters-api.h"
@@ -30,7 +31,6 @@ DEFINE_FFF_GLOBALS;
 extern struct CanCommunicationHandler handler;
 extern struct CanSenderTasksHandler can_sender_tasks_handler;
 extern struct CanSenderTask can_sender_tasks[CAN_SENDER_MESSAGE_COUNT];
-extern struct CanSenderMessage messages[CAN_SENDER_MESSAGE_COUNT];
 
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, fake_can_send, const struct CanCommunicationFrame *);
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, fake_can_on_receive, struct CanCommunicationFrame *);
@@ -45,6 +45,23 @@ static uint32_t sent_first_tick[CAN_SENDER_MESSAGE_COUNT];
 static struct CanCommunicationFrame sent_frames[TEST_MAX_FRAMES];
 static size_t sent_count = 0U;
 
+/*! \brief Expected primary frame identifier of each message. */
+static const enum CanPrimaryMessageFrameId test_frame_ids[CAN_SENDER_MESSAGE_COUNT] = {
+    [CAN_SENDER_MESSAGE_ECU_FSM] = CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM,
+    [CAN_SENDER_MESSAGE_ECU_VERSION] = CAN_PRIMARY_MESSAGE_FRAME_ID_ECUVERSION,
+    [CAN_SENDER_MESSAGE_ECU_VERSION_INFO] = CAN_PRIMARY_MESSAGE_FRAME_ID_ECUVERSIONINFO,
+    [CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION] = CAN_PRIMARY_MESSAGE_FRAME_ID_ECULIBCANVERSION,
+    [CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO] = CAN_PRIMARY_MESSAGE_FRAME_ID_ECULIBCANVERSIONINFO,
+    [CAN_SENDER_MESSAGE_MOTOR_TEMPERATURE] = CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORTEMPERATURE,
+    [CAN_SENDER_MESSAGE_INVERTER_TEMPERATURE] = CAN_PRIMARY_MESSAGE_FRAME_ID_INVERTERTEMPERATURE,
+    [CAN_SENDER_MESSAGE_BMS_SET] = CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET,
+    [CAN_SENDER_MESSAGE_SHUTDOWN_ECU] = CAN_PRIMARY_MESSAGE_FRAME_ID_SHUTDOWNECU,
+    [CAN_SENDER_MESSAGE_INVERTER_TELEMETRY] = CAN_PRIMARY_MESSAGE_FRAME_ID_INVERTERTELEMETRY,
+    [CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED] = CAN_PRIMARY_MESSAGE_FRAME_ID_ECUTORQUEREQUESTED,
+    [CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS] = CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORTORQUEREADINGS,
+    [CAN_SENDER_MESSAGE_MOTOR_SPEED] = CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORSPEED,
+};
+
 static uint32_t prv_test_get_tick(void) {
     return test_tick;
 }
@@ -58,7 +75,7 @@ static uint32_t prv_test_get_tick(void) {
  */
 static enum CanSenderMessageId prv_test_message_of_frame(uint32_t frame_id) {
     for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
-        if (messages[id].primary.id == frame_id) {
+        if (test_frame_ids[id] == frame_id) {
             return id;
         }
     }
@@ -155,148 +172,172 @@ void tearDown(void) {
 /* ---------------------------------------------------------------------------------- */
 
 /*!
- * \brief Builds a message from its template.
+ * \brief Builds and sends a message, then decodes the frame that reaches the driver.
+ *
+ * \param id Message to send.
+ * \param[out] message Decoded payload.
  */
-static enum CanSenderReturnCode prv_test_build(enum CanSenderMessageId id, struct CanSenderMessage *message) {
-    *message = messages[id];
-    return can_sender_api_get_message(id, message);
+static void prv_test_send(enum CanSenderMessageId id, union CanPrimaryMessage *message) {
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_build_message(id));
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_send_message(id));
+    prv_test_flush_tx();
+
+    TEST_ASSERT_NOT_EQUAL(0U, sent_count);
+    const struct CanCommunicationFrame *frame = &sent_frames[sent_count - 1U];
+    TEST_ASSERT_EQUAL_UINT32(test_frame_ids[id], frame->id);
+
+    memset(message, 0, sizeof(*message));
+    TEST_ASSERT_EQUAL(0, can_primary_api_deserialize_from_id(frame->id, (uint8_t *)frame->data, message));
 }
 
-void test_can_sender_get_message_null_is_rejected(void) {
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_NULL_POINTER, can_sender_api_get_message(CAN_SENDER_MESSAGE_ECU_FSM, NULL));
+void test_can_sender_build_message_unknown_id_is_rejected(void) {
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_MESSAGE, can_sender_api_build_message(CAN_SENDER_MESSAGE_COUNT));
 }
 
-void test_can_sender_get_message_on_unsupported_network_is_rejected(void) {
-    struct CanSenderMessage message = { .network = CAN_COMMUNICATION_NETWORK_SECONDARY };
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_NETWORK, can_sender_api_get_message(CAN_SENDER_MESSAGE_ECU_FSM, &message));
-
-    message.network = CAN_COMMUNICATION_NETWORK_INVERTER;
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_NETWORK, can_sender_api_get_message(CAN_SENDER_MESSAGE_ECU_FSM, &message));
-}
-
-void test_can_sender_get_message_unknown_id_is_rejected(void) {
-    struct CanSenderMessage message = { .network = CAN_COMMUNICATION_NETWORK_PRIMARY };
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_MESSAGE, can_sender_api_get_message(CAN_SENDER_MESSAGE_COUNT, &message));
-}
-
-void test_can_sender_get_message_unknown_id_leaves_message_unchanged(void) {
-    struct CanSenderMessage message = messages[CAN_SENDER_MESSAGE_ECU_FSM];
-    memset(&message.primary.payload, 0xAA, sizeof(message.primary.payload));
-    const struct CanSenderMessage expected = message;
-
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_MESSAGE, can_sender_api_get_message(CAN_SENDER_MESSAGE_COUNT, &message));
-    TEST_ASSERT_EQUAL_MEMORY(&expected, &message, sizeof(message));
-}
-
-void test_can_sender_get_message_clears_payload_and_keeps_id_and_network(void) {
-    struct CanSenderMessage message = messages[CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO];
-    memset(&message.primary.payload, 0xAA, sizeof(message.primary.payload));
-
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_get_message(CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO, &message));
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_PRIMARY, message.network);
-    TEST_ASSERT_EQUAL(CAN_PRIMARY_MESSAGE_FRAME_ID_ECULIBCANVERSIONINFO, message.primary.id);
-    TEST_ASSERT_EQUAL_UINT32(0U, message.primary.payload.eculibcanversioninfo.commit_hash);
-    TEST_ASSERT_FALSE(message.primary.payload.eculibcanversioninfo.dirty);
+void test_can_sender_send_message_unknown_id_is_rejected(void) {
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_MESSAGE, can_sender_api_send_message(CAN_SENDER_MESSAGE_COUNT));
+    prv_test_flush_tx();
+    TEST_ASSERT_EQUAL(0U, sent_count);
 }
 
 void test_can_sender_every_message_builds(void) {
     for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
-        struct CanSenderMessage message;
-        TEST_ASSERT_EQUAL_MESSAGE(CAN_SENDER_RC_OK, prv_test_build(id, &message), "message did not build");
+        TEST_ASSERT_EQUAL_MESSAGE(CAN_SENDER_RC_OK, can_sender_api_build_message(id), "message did not build");
     }
 }
 
+void test_can_sender_every_message_is_sent_on_its_frame_id(void) {
+    for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
+        union CanPrimaryMessage message;
+        prv_test_send(id, &message);
+    }
+    TEST_ASSERT_EQUAL(CAN_SENDER_MESSAGE_COUNT, sent_count);
+}
+
+void test_can_sender_send_message_queues_one_frame_only(void) {
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_build_message(CAN_SENDER_MESSAGE_ECU_FSM));
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_send_message(CAN_SENDER_MESSAGE_ECU_FSM));
+    TEST_ASSERT_EQUAL(0U, sent_count); // queued, not yet handed to the driver
+
+    prv_test_flush_tx();
+    TEST_ASSERT_EQUAL(1U, sent_count);
+    TEST_ASSERT_EQUAL_UINT32(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM, sent_frames[0].id);
+}
+
+void test_can_sender_send_message_full_queue_is_an_error(void) {
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_build_message(CAN_SENDER_MESSAGE_ECU_FSM));
+
+    enum CanSenderReturnCode rc = CAN_SENDER_RC_OK;
+    for (uint32_t i = 0U; i < 1000U && rc == CAN_SENDER_RC_OK; i++) {
+        rc = can_sender_api_send_message(CAN_SENDER_MESSAGE_ECU_FSM);
+    }
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_ERROR, rc);
+}
+
+void test_can_sender_send_message_sends_the_last_build(void) {
+    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_ON);
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_build_message(CAN_SENDER_MESSAGE_BMS_SET));
+    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_OFF); // not built yet
+
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_send_message(CAN_SENDER_MESSAGE_BMS_SET));
+    prv_test_flush_tx();
+
+    union CanPrimaryMessage message = { 0 };
+    TEST_ASSERT_EQUAL(0, can_primary_api_deserialize_from_id(sent_frames[0].id, sent_frames[0].data, &message));
+    TEST_ASSERT_EQUAL(CAN_PRIMARY_BMS_SET_STATUS_ON, message.bmsset.status);
+}
+
 void test_can_sender_ecu_fsm_message(void) {
-    struct CanSenderMessage message;
-    prv_test_build(CAN_SENDER_MESSAGE_ECU_FSM, &message);
+    union CanPrimaryMessage message;
+    prv_test_send(CAN_SENDER_MESSAGE_ECU_FSM, &message);
 
     const struct EcuFsmInfo info = ecu_fsm_api_get_info();
-    TEST_ASSERT_EQUAL(info.as_status, message.primary.payload.ecufsm.as_status);
-    TEST_ASSERT_EQUAL(info.kraken_status, message.primary.payload.ecufsm.kraken_status);
-    TEST_ASSERT_EQUAL(CAN_PRIMARY_AS_MISSIONS_MANUAL, message.primary.payload.ecufsm.mission);
+    TEST_ASSERT_EQUAL(info.as_status, message.ecufsm.as_status);
+    TEST_ASSERT_EQUAL(info.kraken_status, message.ecufsm.kraken_status);
+    TEST_ASSERT_EQUAL(CAN_PRIMARY_AS_MISSIONS_MANUAL, message.ecufsm.mission);
 }
 
 void test_can_sender_ecu_version_message(void) {
-    struct CanSenderMessage message;
-    prv_test_build(CAN_SENDER_MESSAGE_ECU_VERSION, &message);
+    union CanPrimaryMessage message;
+    prv_test_send(CAN_SENDER_MESSAGE_ECU_VERSION, &message);
 
-    TEST_ASSERT_EQUAL(ECU_VERSION_MAJOR, message.primary.payload.ecuversion.major);
-    TEST_ASSERT_EQUAL(ECU_VERSION_MINOR, message.primary.payload.ecuversion.minor);
-    TEST_ASSERT_EQUAL(ECU_VERSION_PATCH, message.primary.payload.ecuversion.patch);
+    TEST_ASSERT_EQUAL(ECU_VERSION_MAJOR, message.ecuversion.major);
+    TEST_ASSERT_EQUAL(ECU_VERSION_MINOR, message.ecuversion.minor);
+    TEST_ASSERT_EQUAL(ECU_VERSION_PATCH, message.ecuversion.patch);
 }
 
 void test_can_sender_ecu_version_info_message(void) {
-    struct CanSenderMessage message;
-    prv_test_build(CAN_SENDER_MESSAGE_ECU_VERSION_INFO, &message);
+    union CanPrimaryMessage message;
+    prv_test_send(CAN_SENDER_MESSAGE_ECU_VERSION_INFO, &message);
 
-    TEST_ASSERT_EQUAL_UINT32(ECU_BUILD_TIME, message.primary.payload.ecuversioninfo.build_time);
-    TEST_ASSERT_EQUAL_UINT32(ECU_VERSION_COMMIT_HASH, message.primary.payload.ecuversioninfo.commit_hash);
-    TEST_ASSERT_EQUAL(ECU_VERSION_DIRTY, message.primary.payload.ecuversioninfo.dirty);
+    TEST_ASSERT_EQUAL_UINT32(ECU_BUILD_TIME, message.ecuversioninfo.build_time);
+    TEST_ASSERT_EQUAL_UINT32(ECU_VERSION_COMMIT_HASH, message.ecuversioninfo.commit_hash);
+    TEST_ASSERT_EQUAL(ECU_VERSION_DIRTY, message.ecuversioninfo.dirty);
 }
 
 void test_can_sender_ecu_libcan_version_messages(void) {
-    struct CanSenderMessage message;
-    prv_test_build(CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION, &message);
-    TEST_ASSERT_EQUAL(can_version_major, message.primary.payload.eculibcanversion.major);
-    TEST_ASSERT_EQUAL(can_version_minor, message.primary.payload.eculibcanversion.minor);
-    TEST_ASSERT_EQUAL(can_version_patch, message.primary.payload.eculibcanversion.patch);
+    union CanPrimaryMessage message;
+    prv_test_send(CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION, &message);
+    TEST_ASSERT_EQUAL(can_version_major, message.eculibcanversion.major);
+    TEST_ASSERT_EQUAL(can_version_minor, message.eculibcanversion.minor);
+    TEST_ASSERT_EQUAL(can_version_patch, message.eculibcanversion.patch);
 
-    prv_test_build(CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO, &message);
-    TEST_ASSERT_EQUAL(can_generation_time, message.primary.payload.eculibcanversioninfo.generation_time);
+    prv_test_send(CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO, &message);
+    TEST_ASSERT_EQUAL(can_generation_time, message.eculibcanversioninfo.generation_time);
 }
 
 void test_can_sender_temperature_messages(void) {
     float temperatures[TEMPERATURES_NAME_COUNT] = { 0 };
     temperatures_api_get(temperatures);
-    struct CanSenderMessage message;
+    union CanPrimaryMessage message;
 
-    prv_test_build(CAN_SENDER_MESSAGE_MOTOR_TEMPERATURE, &message);
-    TEST_ASSERT_EQUAL_FLOAT(temperatures[TEMPERATURES_NAME_MOTOR1], message.primary.payload.motortemperature.temperature_fl);
-    TEST_ASSERT_EQUAL_FLOAT(temperatures[TEMPERATURES_NAME_MOTOR4], message.primary.payload.motortemperature.temperature_rr);
+    prv_test_send(CAN_SENDER_MESSAGE_MOTOR_TEMPERATURE, &message);
+    TEST_ASSERT_EQUAL_FLOAT(temperatures[TEMPERATURES_NAME_MOTOR1], message.motortemperature.temperature_fl);
+    TEST_ASSERT_EQUAL_FLOAT(temperatures[TEMPERATURES_NAME_MOTOR4], message.motortemperature.temperature_rr);
 
-    prv_test_build(CAN_SENDER_MESSAGE_INVERTER_TEMPERATURE, &message);
-    TEST_ASSERT_EQUAL_FLOAT(temperatures[TEMPERATURES_NAME_INVERTER1], message.primary.payload.invertertemperature.temperature_fl);
-    TEST_ASSERT_EQUAL_FLOAT(temperatures[TEMPERATURES_NAME_INVERTER4], message.primary.payload.invertertemperature.temperature_rr);
+    prv_test_send(CAN_SENDER_MESSAGE_INVERTER_TEMPERATURE, &message);
+    TEST_ASSERT_EQUAL_FLOAT(temperatures[TEMPERATURES_NAME_INVERTER1], message.invertertemperature.temperature_fl);
+    TEST_ASSERT_EQUAL_FLOAT(temperatures[TEMPERATURES_NAME_INVERTER4], message.invertertemperature.temperature_rr);
 }
 
 void test_can_sender_bms_set_message(void) {
     tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_ON);
-    struct CanSenderMessage message;
-    prv_test_build(CAN_SENDER_MESSAGE_BMS_SET, &message);
-    TEST_ASSERT_EQUAL(CAN_PRIMARY_BMS_SET_STATUS_ON, message.primary.payload.bmsset.status);
+    union CanPrimaryMessage message;
+    prv_test_send(CAN_SENDER_MESSAGE_BMS_SET, &message);
+    TEST_ASSERT_EQUAL(CAN_PRIMARY_BMS_SET_STATUS_ON, message.bmsset.status);
 
     tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_OFF);
-    prv_test_build(CAN_SENDER_MESSAGE_BMS_SET, &message);
-    TEST_ASSERT_EQUAL(CAN_PRIMARY_BMS_SET_STATUS_OFF, message.primary.payload.bmsset.status);
+    prv_test_send(CAN_SENDER_MESSAGE_BMS_SET, &message);
+    TEST_ASSERT_EQUAL(CAN_PRIMARY_BMS_SET_STATUS_OFF, message.bmsset.status);
 }
 
 void test_can_sender_shutdown_ecu_message(void) {
-    struct CanSenderMessage message;
-    prv_test_build(CAN_SENDER_MESSAGE_SHUTDOWN_ECU, &message);
-    TEST_ASSERT_EQUAL_FLOAT(shutdown_api_get_voltage(SHUTDOWN_NAME_BEFORE_ECU), message.primary.payload.shutdownecu.voltage_in);
-    TEST_ASSERT_EQUAL_FLOAT(shutdown_api_get_voltage(SHUTDOWN_NAME_AFTER_ECU), message.primary.payload.shutdownecu.voltage_out);
+    union CanPrimaryMessage message;
+    prv_test_send(CAN_SENDER_MESSAGE_SHUTDOWN_ECU, &message);
+    TEST_ASSERT_EQUAL_FLOAT(shutdown_api_get_voltage(SHUTDOWN_NAME_BEFORE_ECU), message.shutdownecu.voltage_in);
+    TEST_ASSERT_EQUAL_FLOAT(shutdown_api_get_voltage(SHUTDOWN_NAME_AFTER_ECU), message.shutdownecu.voltage_out);
 }
 
 void test_can_sender_inverter_messages(void) {
-    struct CanSenderMessage message;
+    union CanPrimaryMessage message;
     const struct EphorusWheelTelemetry *fl = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_FRONT_LEFT);
     const struct EphorusWheelTelemetry *rr = inverters_api_get_wheel_telemetry(EPHORUS_WHEEL_REAR_RIGHT);
 
-    prv_test_build(CAN_SENDER_MESSAGE_INVERTER_TELEMETRY, &message);
-    TEST_ASSERT_EQUAL_FLOAT(inverters_api_get_general_telemetry()->dclink_voltage_12_v, message.primary.payload.invertertelemetry.dc_link);
-    TEST_ASSERT_EQUAL(fl->state, message.primary.payload.invertertelemetry.inverter1_status);
+    prv_test_send(CAN_SENDER_MESSAGE_INVERTER_TELEMETRY, &message);
+    TEST_ASSERT_EQUAL_FLOAT(inverters_api_get_general_telemetry()->dclink_voltage_12_v, message.invertertelemetry.dc_link);
+    TEST_ASSERT_EQUAL(fl->state, message.invertertelemetry.inverter1_status);
 
-    prv_test_build(CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED, &message);
-    TEST_ASSERT_EQUAL_FLOAT(inverters_api_get_wheel_cutoff_torque(EPHORUS_WHEEL_FRONT_LEFT), message.primary.payload.ecutorquerequested.torque_fl);
-    TEST_ASSERT_EQUAL_FLOAT(inverters_api_get_wheel_cutoff_torque(EPHORUS_WHEEL_REAR_RIGHT), message.primary.payload.ecutorquerequested.torque_rr);
+    prv_test_send(CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED, &message);
+    TEST_ASSERT_EQUAL_FLOAT(inverters_api_get_wheel_cutoff_torque(EPHORUS_WHEEL_FRONT_LEFT), message.ecutorquerequested.torque_fl);
+    TEST_ASSERT_EQUAL_FLOAT(inverters_api_get_wheel_cutoff_torque(EPHORUS_WHEEL_REAR_RIGHT), message.ecutorquerequested.torque_rr);
 
-    prv_test_build(CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS, &message);
-    TEST_ASSERT_EQUAL_FLOAT(fl->torque_nm, message.primary.payload.motortorquereadings.torque_fl);
-    TEST_ASSERT_EQUAL_FLOAT(rr->torque_nm, message.primary.payload.motortorquereadings.torque_rr);
+    prv_test_send(CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS, &message);
+    TEST_ASSERT_EQUAL_FLOAT(fl->torque_nm, message.motortorquereadings.torque_fl);
+    TEST_ASSERT_EQUAL_FLOAT(rr->torque_nm, message.motortorquereadings.torque_rr);
 
-    prv_test_build(CAN_SENDER_MESSAGE_MOTOR_SPEED, &message);
-    TEST_ASSERT_EQUAL(fl->speed_rpm, message.primary.payload.motorspeed.speed_fl);
-    TEST_ASSERT_EQUAL(rr->speed_rpm, message.primary.payload.motorspeed.speed_rr);
+    prv_test_send(CAN_SENDER_MESSAGE_MOTOR_SPEED, &message);
+    TEST_ASSERT_EQUAL(fl->speed_rpm, message.motorspeed.speed_fl);
+    TEST_ASSERT_EQUAL(rr->speed_rpm, message.motorspeed.speed_rr);
 }
 
 /* ---------------------------------------------------------------------------------- */
@@ -348,15 +389,6 @@ void test_can_sender_tasks_table_periods_are_not_zero(void) {
     }
 }
 
-void test_can_sender_tasks_templates_are_on_primary(void) {
-    for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
-        TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_PRIMARY, messages[id].network);
-    }
-    TEST_ASSERT_EQUAL(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM, messages[CAN_SENDER_MESSAGE_ECU_FSM].primary.id);
-    TEST_ASSERT_EQUAL(CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET, messages[CAN_SENDER_MESSAGE_BMS_SET].primary.id);
-    TEST_ASSERT_EQUAL(CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORSPEED, messages[CAN_SENDER_MESSAGE_MOTOR_SPEED].primary.id);
-}
-
 void test_can_sender_tasks_each_message_first_runs_at_its_id(void) {
     can_sender_tasks_api_init(&config);
     prv_test_run_now(); // tick 0
@@ -368,13 +400,13 @@ void test_can_sender_tasks_each_message_first_runs_at_its_id(void) {
     }
 }
 
-void test_can_sender_tasks_frames_have_a_template_id_and_data(void) {
+void test_can_sender_tasks_frames_have_a_known_id_and_data(void) {
     can_sender_tasks_api_init(&config);
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
 
     TEST_ASSERT_NOT_EQUAL(0U, sent_count);
     for (size_t i = 0U; i < sent_count; i++) {
-        TEST_ASSERT_NOT_EQUAL_MESSAGE(CAN_SENDER_MESSAGE_COUNT, prv_test_message_of_frame(sent_frames[i].id), "frame id matches no template");
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(CAN_SENDER_MESSAGE_COUNT, prv_test_message_of_frame(sent_frames[i].id), "frame id matches no message");
         TEST_ASSERT_NOT_EQUAL_MESSAGE(0U, sent_frames[i].length, "frame sent without data");
         TEST_ASSERT_LESS_OR_EQUAL_UINT8(CAN_COMMUNICATION_FRAME_DATA_SIZE, sent_frames[i].length);
     }
@@ -395,18 +427,6 @@ void test_can_sender_tasks_built_message_is_sent(void) {
 
     TEST_ASSERT_TRUE(prv_test_was_sent(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM));
     TEST_ASSERT_TRUE(prv_test_was_sent(CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET));
-}
-
-void test_can_sender_tasks_message_failing_to_build_is_not_sent(void) {
-    // A template on an unsupported network makes the builder fail
-    const enum CanCommunicationNetwork saved = messages[CAN_SENDER_MESSAGE_BMS_SET].network;
-    messages[CAN_SENDER_MESSAGE_BMS_SET].network = CAN_COMMUNICATION_NETWORK_SECONDARY;
-    can_sender_tasks_api_init(&config);
-    prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
-    messages[CAN_SENDER_MESSAGE_BMS_SET].network = saved;
-
-    TEST_ASSERT_FALSE(prv_test_was_sent(CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET));
-    TEST_ASSERT_TRUE(prv_test_was_sent(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM));
 }
 
 void test_can_sender_tasks_silence_low_priority(void) {
@@ -430,47 +450,25 @@ void test_can_sender_tasks_unsilence_priority_resumes(void) {
     TEST_ASSERT_NOT_EQUAL(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
 }
 
-void test_can_sender_tasks_silence_network_before_init_is_rejected(void) {
-    TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_NULL_POINTER, can_sender_tasks_api_silence_by_network(CAN_COMMUNICATION_NETWORK_PRIMARY, true));
-}
-
-void test_can_sender_tasks_silence_primary_network_stops_everything(void) {
+void test_can_sender_tasks_silence_high_priority_keeps_low(void) {
     can_sender_tasks_api_init(&config);
-    TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_silence_by_network(CAN_COMMUNICATION_NETWORK_PRIMARY, true));
+    TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_silence_by_priority(CAN_SENDER_TASKS_PRIORITY_HIGH, true));
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
 
-    TEST_ASSERT_EQUAL(0U, sent_count);
-}
-
-void test_can_sender_tasks_silence_other_network_changes_nothing(void) {
-    can_sender_tasks_api_init(&config);
-    TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_silence_by_network(CAN_COMMUNICATION_NETWORK_SECONDARY, true));
-    prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
-
-    for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
-        TEST_ASSERT_NOT_EQUAL(0U, sent_calls[id]);
-    }
-}
-
-void test_can_sender_tasks_last_silence_call_wins(void) {
-    can_sender_tasks_api_init(&config);
-    can_sender_tasks_api_silence_by_network(CAN_COMMUNICATION_NETWORK_PRIMARY, true);
-    can_sender_tasks_api_silence_by_priority(CAN_SENDER_TASKS_PRIORITY_HIGH, false);
-    prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
-
-    TEST_ASSERT_NOT_EQUAL(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_FSM]);
-    TEST_ASSERT_EQUAL_UINT32(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
+    TEST_ASSERT_EQUAL_UINT32(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_FSM]);
+    TEST_ASSERT_NOT_EQUAL(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
 }
 
 int main(void) {
     UNITY_BEGIN();
 
-    RUN_TEST(test_can_sender_get_message_null_is_rejected);
-    RUN_TEST(test_can_sender_get_message_on_unsupported_network_is_rejected);
-    RUN_TEST(test_can_sender_get_message_unknown_id_is_rejected);
-    RUN_TEST(test_can_sender_get_message_unknown_id_leaves_message_unchanged);
-    RUN_TEST(test_can_sender_get_message_clears_payload_and_keeps_id_and_network);
+    RUN_TEST(test_can_sender_build_message_unknown_id_is_rejected);
+    RUN_TEST(test_can_sender_send_message_unknown_id_is_rejected);
     RUN_TEST(test_can_sender_every_message_builds);
+    RUN_TEST(test_can_sender_every_message_is_sent_on_its_frame_id);
+    RUN_TEST(test_can_sender_send_message_queues_one_frame_only);
+    RUN_TEST(test_can_sender_send_message_full_queue_is_an_error);
+    RUN_TEST(test_can_sender_send_message_sends_the_last_build);
     RUN_TEST(test_can_sender_ecu_fsm_message);
     RUN_TEST(test_can_sender_ecu_version_message);
     RUN_TEST(test_can_sender_ecu_version_info_message);
@@ -486,18 +484,13 @@ int main(void) {
     RUN_TEST(test_can_sender_tasks_routine_with_tick_going_back_is_an_error);
     RUN_TEST(test_can_sender_tasks_table_priorities);
     RUN_TEST(test_can_sender_tasks_table_periods_are_not_zero);
-    RUN_TEST(test_can_sender_tasks_templates_are_on_primary);
     RUN_TEST(test_can_sender_tasks_each_message_first_runs_at_its_id);
-    RUN_TEST(test_can_sender_tasks_frames_have_a_template_id_and_data);
+    RUN_TEST(test_can_sender_tasks_frames_have_a_known_id_and_data);
     RUN_TEST(test_can_sender_tasks_message_runs_at_its_period);
     RUN_TEST(test_can_sender_tasks_built_message_is_sent);
-    RUN_TEST(test_can_sender_tasks_message_failing_to_build_is_not_sent);
     RUN_TEST(test_can_sender_tasks_silence_low_priority);
     RUN_TEST(test_can_sender_tasks_unsilence_priority_resumes);
-    RUN_TEST(test_can_sender_tasks_silence_network_before_init_is_rejected);
-    RUN_TEST(test_can_sender_tasks_silence_primary_network_stops_everything);
-    RUN_TEST(test_can_sender_tasks_silence_other_network_changes_nothing);
-    RUN_TEST(test_can_sender_tasks_last_silence_call_wins);
+    RUN_TEST(test_can_sender_tasks_silence_high_priority_keeps_low);
 
     return UNITY_END();
 }

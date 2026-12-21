@@ -58,7 +58,6 @@ struct CanSenderTasksConfig {
 struct CanSenderTasksHandler {
     struct CanSenderTasksConfig *config; /*!< Configuration, owned by the caller */
     struct TasksHandler tasks_handler;   /*!< Scheduler of the sender tasks */
-    struct CanSenderMessage *messages;   /*!< Message templates, indexed by CanSenderMessageId */
 };
 
 #endif // CAN_SENDER_TASKS_H
