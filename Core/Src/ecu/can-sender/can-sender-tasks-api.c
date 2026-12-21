@@ -7,6 +7,7 @@
  */
 
 #include "can-sender-tasks-api.h"
+#include "can-sender-api.h"
 #include "can-primary-api.h"
 #include "can-secondary-api.h"
 #include "can-inverters-api.h"
@@ -204,13 +205,13 @@ EAGLETRT_STATIC void prv_can_sender_tasks_run(uint8_t task_id) {
 
     struct CanSenderMessage message = can_sender_tasks_handler.messages[task_id];
 
-    if (can_sender_tasks_handler.config->get_message(task_id, &message) == CAN_SENDER_RC_OK) {
+    if (can_sender_api_get_message(task_id, &message) == CAN_SENDER_RC_OK) {
         prv_can_sender_tasks_send(&message);
     }
 }
 
 enum CanSenderTasksReturnCode can_sender_tasks_api_init(struct CanSenderTasksConfig *config) {
-    if (config == NULL || config->get_tick == NULL || config->get_message == NULL) {
+    if (config == NULL || config->get_tick == NULL) {
         return CAN_SENDER_TASKS_RC_NULL_POINTER;
     }
 

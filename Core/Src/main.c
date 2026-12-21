@@ -191,7 +191,6 @@ int main(void) {
         },
         .can_sender_tasks_config = {
             .get_tick = HAL_GetTick,
-            .get_message = can_sender_api_get_message,
         },
         .ecu_tasks_config = {
             .get_tick = HAL_GetTick,

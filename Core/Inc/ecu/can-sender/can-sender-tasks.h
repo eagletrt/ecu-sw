@@ -20,16 +20,6 @@
 typedef uint32_t (*can_sender_tasks_get_tick_callback)(void);
 
 /*!
- * \brief Callback filling the payload of a CAN message.
- *
- * \param[in] message_id Identifier of the message to build.
- * \param[in, out] message Message with network and frame identifier already set.
- *
- * \return CAN_SENDER_RC_OK if the message can be sent, an error code otherwise.
- */
-typedef enum CanSenderReturnCode (*can_sender_get_message_callback)(enum CanSenderMessageId message_id, struct CanSenderMessage *message);
-
-/*!
  * \brief Return codes of the CAN sender tasks functions.
  */
 enum CanSenderTasksReturnCode {
@@ -60,7 +50,6 @@ struct CanSenderTask {
  */
 struct CanSenderTasksConfig {
     can_sender_tasks_get_tick_callback get_tick; /*!< Returns the current tick */
-    can_sender_get_message_callback get_message; /*!< Fills the message to send */
 };
 
 /*!

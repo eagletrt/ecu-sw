@@ -5,9 +5,9 @@
  *
  * \brief Unit tests using FFF for testing the CAN sender module.
  * \details Covers the message builder (can-sender-api) and the periodic sender
- *     (can-sender-tasks-api). The sender runs on a fake tick with a fake get_message
- *     callback, and frames go through the real can-communication queues to a fake send
- *     callback.
+ *     (can-sender-tasks-api). The sender runs on a fake tick with the real builders, and
+ *     frames go through the real can-communication queues to a fake send callback, which
+ *     records what each message sent.
  */
 
 #include "unity.h"
@@ -32,7 +32,6 @@ extern struct CanSenderTasksHandler can_sender_tasks_handler;
 extern struct CanSenderTask can_sender_tasks[CAN_SENDER_MESSAGE_COUNT];
 extern struct CanSenderMessage messages[CAN_SENDER_MESSAGE_COUNT];
 
-FAKE_VALUE_FUNC(enum CanSenderReturnCode, fake_get_message, enum CanSenderMessageId, struct CanSenderMessage *);
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, fake_can_send, const struct CanCommunicationFrame *);
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, fake_can_on_receive, struct CanCommunicationFrame *);
 
@@ -40,9 +39,8 @@ static uint32_t test_tick = 0U;
 static struct CanSenderTasksConfig config;
 static struct CanCommunicationNetworkConfig can_configs[CAN_COMMUNICATION_NETWORK_COUNT];
 
-static uint32_t get_message_calls[CAN_SENDER_MESSAGE_COUNT];
-static uint32_t get_message_first_tick[CAN_SENDER_MESSAGE_COUNT];
-static struct CanSenderMessage get_message_last_input[CAN_SENDER_MESSAGE_COUNT];
+static uint32_t sent_calls[CAN_SENDER_MESSAGE_COUNT];
+static uint32_t sent_first_tick[CAN_SENDER_MESSAGE_COUNT];
 
 static struct CanCommunicationFrame sent_frames[TEST_MAX_FRAMES];
 static size_t sent_count = 0U;
@@ -52,24 +50,19 @@ static uint32_t prv_test_get_tick(void) {
 }
 
 /*!
- * \brief Records each call per message and returns OK.
+ * \brief Returns the sender message with the given primary frame identifier.
+ *
+ * \param frame_id Frame identifier to look up.
+ *
+ * \return The message identifier, CAN_SENDER_MESSAGE_COUNT if none matches.
  */
-static enum CanSenderReturnCode prv_test_get_message_custom_fake(enum CanSenderMessageId message_id, struct CanSenderMessage *message) {
-    if (get_message_calls[message_id] == 0U) {
-        get_message_first_tick[message_id] = test_tick;
+static enum CanSenderMessageId prv_test_message_of_frame(uint32_t frame_id) {
+    for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
+        if (messages[id].primary.id == frame_id) {
+            return id;
+        }
     }
-    get_message_calls[message_id]++;
-    get_message_last_input[message_id] = *message;
-    return CAN_SENDER_RC_OK;
-}
-
-/*!
- * \brief Moves the message to an unknown network.
- */
-static enum CanSenderReturnCode prv_test_get_message_unknown_network(enum CanSenderMessageId message_id, struct CanSenderMessage *message) {
-    EAGLETRT_API_UNUSED(message_id);
-    message->network = CAN_COMMUNICATION_NETWORK_COUNT;
-    return CAN_SENDER_RC_OK;
+    return CAN_SENDER_MESSAGE_COUNT;
 }
 
 /*!
@@ -78,6 +71,14 @@ static enum CanSenderReturnCode prv_test_get_message_unknown_network(enum CanSen
 static enum CanCommunicationReturnCode prv_test_can_send_custom_fake(const struct CanCommunicationFrame *frame) {
     if (sent_count < TEST_MAX_FRAMES) {
         sent_frames[sent_count++] = *frame;
+    }
+
+    const enum CanSenderMessageId id = prv_test_message_of_frame(frame->id);
+    if (id < CAN_SENDER_MESSAGE_COUNT) {
+        if (sent_calls[id] == 0U) {
+            sent_first_tick[id] = test_tick;
+        }
+        sent_calls[id]++;
     }
     return CAN_COMMUNICATION_RC_OK;
 }
@@ -92,7 +93,7 @@ static void prv_test_flush_tx(void) {
 }
 
 /*!
- * \brief Runs the sender routine once per tick until the given tick, included.
+ * \brief Runs the sender routine and flushes the queues once per tick until the given tick, included.
  *
  * \param until Last tick to run.
  */
@@ -100,7 +101,16 @@ static void prv_test_run_until(uint32_t until) {
     while (test_tick < until) {
         test_tick++;
         TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_routine());
+        prv_test_flush_tx();
     }
+}
+
+/*!
+ * \brief Runs the sender routine at the current tick and flushes the queues.
+ */
+static void prv_test_run_now(void) {
+    TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_routine());
+    prv_test_flush_tx();
 }
 
 /*!
@@ -116,16 +126,13 @@ static bool prv_test_was_sent(uint32_t id) {
 }
 
 void setUp(void) {
-    RESET_FAKE(fake_get_message);
     RESET_FAKE(fake_can_send);
     RESET_FAKE(fake_can_on_receive);
     FFF_RESET_HISTORY();
-    fake_get_message_fake.custom_fake = prv_test_get_message_custom_fake;
     fake_can_send_fake.custom_fake = prv_test_can_send_custom_fake;
 
-    memset(get_message_calls, 0, sizeof(get_message_calls));
-    memset(get_message_first_tick, 0, sizeof(get_message_first_tick));
-    memset(get_message_last_input, 0, sizeof(get_message_last_input));
+    memset(sent_calls, 0, sizeof(sent_calls));
+    memset(sent_first_tick, 0, sizeof(sent_first_tick));
     memset(sent_frames, 0, sizeof(sent_frames));
     sent_count = 0U;
 
@@ -138,7 +145,6 @@ void setUp(void) {
     memset(&can_sender_tasks_handler, 0, sizeof(can_sender_tasks_handler));
     test_tick = 0U;
     config.get_tick = prv_test_get_tick;
-    config.get_message = fake_get_message;
 }
 
 void tearDown(void) {
@@ -303,9 +309,6 @@ void test_can_sender_tasks_init_null_arguments_are_rejected(void) {
     config.get_tick = NULL;
     TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_NULL_POINTER, can_sender_tasks_api_init(&config));
 
-    config.get_tick = prv_test_get_tick;
-    config.get_message = NULL;
-    TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_NULL_POINTER, can_sender_tasks_api_init(&config));
 }
 
 void test_can_sender_tasks_init_zero_period_is_rejected(void) {
@@ -356,61 +359,54 @@ void test_can_sender_tasks_templates_are_on_primary(void) {
 
 void test_can_sender_tasks_each_message_first_runs_at_its_id(void) {
     can_sender_tasks_api_init(&config);
-    TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_routine()); // tick 0
+    prv_test_run_now(); // tick 0
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
 
     for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
-        TEST_ASSERT_NOT_EQUAL_MESSAGE(0U, get_message_calls[id], "message never built");
-        TEST_ASSERT_EQUAL_UINT32_MESSAGE(id, get_message_first_tick[id], "message first built at the wrong tick");
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(0U, sent_calls[id], "message never sent");
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(id, sent_first_tick[id], "message first sent at the wrong tick");
     }
 }
 
-void test_can_sender_tasks_get_message_receives_the_template(void) {
+void test_can_sender_tasks_frames_have_a_template_id_and_data(void) {
     can_sender_tasks_api_init(&config);
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
 
-    for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
-        TEST_ASSERT_EQUAL(messages[id].network, get_message_last_input[id].network);
-        TEST_ASSERT_EQUAL(messages[id].primary.id, get_message_last_input[id].primary.id);
+    TEST_ASSERT_NOT_EQUAL(0U, sent_count);
+    for (size_t i = 0U; i < sent_count; i++) {
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(CAN_SENDER_MESSAGE_COUNT, prv_test_message_of_frame(sent_frames[i].id), "frame id matches no template");
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(0U, sent_frames[i].length, "frame sent without data");
+        TEST_ASSERT_LESS_OR_EQUAL_UINT8(CAN_COMMUNICATION_FRAME_DATA_SIZE, sent_frames[i].length);
     }
 }
 
 void test_can_sender_tasks_message_runs_at_its_period(void) {
     can_sender_tasks_api_init(&config);
     const uint16_t period = can_sender_tasks[CAN_SENDER_MESSAGE_ECU_FSM].period_ms;
-    TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_routine()); // tick 0
+    prv_test_run_now(); // tick 0
     prv_test_run_until(period * 10U - 1U);
 
-    TEST_ASSERT_EQUAL_UINT32(10U, get_message_calls[CAN_SENDER_MESSAGE_ECU_FSM]);
+    TEST_ASSERT_EQUAL_UINT32(10U, sent_calls[CAN_SENDER_MESSAGE_ECU_FSM]);
 }
 
 void test_can_sender_tasks_built_message_is_sent(void) {
     can_sender_tasks_api_init(&config);
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
-    prv_test_flush_tx();
 
     TEST_ASSERT_TRUE(prv_test_was_sent(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM));
     TEST_ASSERT_TRUE(prv_test_was_sent(CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET));
 }
 
 void test_can_sender_tasks_message_failing_to_build_is_not_sent(void) {
-    fake_get_message_fake.custom_fake = NULL;
-    fake_get_message_fake.return_val = CAN_SENDER_RC_ERROR;
+    // A template on an unsupported network makes the builder fail
+    const enum CanCommunicationNetwork saved = messages[CAN_SENDER_MESSAGE_BMS_SET].network;
+    messages[CAN_SENDER_MESSAGE_BMS_SET].network = CAN_COMMUNICATION_NETWORK_SECONDARY;
     can_sender_tasks_api_init(&config);
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
-    prv_test_flush_tx();
+    messages[CAN_SENDER_MESSAGE_BMS_SET].network = saved;
 
-    TEST_ASSERT_NOT_EQUAL(0, fake_get_message_fake.call_count);
-    TEST_ASSERT_EQUAL(0U, sent_count);
-}
-
-void test_can_sender_tasks_message_on_unknown_network_is_not_sent(void) {
-    fake_get_message_fake.custom_fake = prv_test_get_message_unknown_network;
-    can_sender_tasks_api_init(&config);
-    prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
-    prv_test_flush_tx();
-
-    TEST_ASSERT_EQUAL(0U, sent_count);
+    TEST_ASSERT_FALSE(prv_test_was_sent(CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET));
+    TEST_ASSERT_TRUE(prv_test_was_sent(CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM));
 }
 
 void test_can_sender_tasks_silence_low_priority(void) {
@@ -418,10 +414,10 @@ void test_can_sender_tasks_silence_low_priority(void) {
     TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_silence_by_priority(CAN_SENDER_TASKS_PRIORITY_LOW, true));
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
 
-    TEST_ASSERT_EQUAL_UINT32(0U, get_message_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
-    TEST_ASSERT_EQUAL_UINT32(0U, get_message_calls[CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO]);
-    TEST_ASSERT_NOT_EQUAL(0U, get_message_calls[CAN_SENDER_MESSAGE_ECU_FSM]);
-    TEST_ASSERT_NOT_EQUAL(0U, get_message_calls[CAN_SENDER_MESSAGE_BMS_SET]);
+    TEST_ASSERT_EQUAL_UINT32(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
+    TEST_ASSERT_EQUAL_UINT32(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO]);
+    TEST_ASSERT_NOT_EQUAL(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_FSM]);
+    TEST_ASSERT_NOT_EQUAL(0U, sent_calls[CAN_SENDER_MESSAGE_BMS_SET]);
 }
 
 void test_can_sender_tasks_unsilence_priority_resumes(void) {
@@ -431,7 +427,7 @@ void test_can_sender_tasks_unsilence_priority_resumes(void) {
     TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_silence_by_priority(CAN_SENDER_TASKS_PRIORITY_LOW, false));
     prv_test_run_until(test_tick + CAN_SENDER_MESSAGE_COUNT);
 
-    TEST_ASSERT_NOT_EQUAL(0U, get_message_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
+    TEST_ASSERT_NOT_EQUAL(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
 }
 
 void test_can_sender_tasks_silence_network_before_init_is_rejected(void) {
@@ -443,7 +439,7 @@ void test_can_sender_tasks_silence_primary_network_stops_everything(void) {
     TEST_ASSERT_EQUAL(CAN_SENDER_TASKS_RC_OK, can_sender_tasks_api_silence_by_network(CAN_COMMUNICATION_NETWORK_PRIMARY, true));
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
 
-    TEST_ASSERT_EQUAL(0, fake_get_message_fake.call_count);
+    TEST_ASSERT_EQUAL(0U, sent_count);
 }
 
 void test_can_sender_tasks_silence_other_network_changes_nothing(void) {
@@ -452,7 +448,7 @@ void test_can_sender_tasks_silence_other_network_changes_nothing(void) {
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
 
     for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
-        TEST_ASSERT_NOT_EQUAL(0U, get_message_calls[id]);
+        TEST_ASSERT_NOT_EQUAL(0U, sent_calls[id]);
     }
 }
 
@@ -462,8 +458,8 @@ void test_can_sender_tasks_last_silence_call_wins(void) {
     can_sender_tasks_api_silence_by_priority(CAN_SENDER_TASKS_PRIORITY_HIGH, false);
     prv_test_run_until(CAN_SENDER_MESSAGE_COUNT);
 
-    TEST_ASSERT_NOT_EQUAL(0U, get_message_calls[CAN_SENDER_MESSAGE_ECU_FSM]);
-    TEST_ASSERT_EQUAL_UINT32(0U, get_message_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
+    TEST_ASSERT_NOT_EQUAL(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_FSM]);
+    TEST_ASSERT_EQUAL_UINT32(0U, sent_calls[CAN_SENDER_MESSAGE_ECU_VERSION]);
 }
 
 int main(void) {
@@ -492,11 +488,10 @@ int main(void) {
     RUN_TEST(test_can_sender_tasks_table_periods_are_not_zero);
     RUN_TEST(test_can_sender_tasks_templates_are_on_primary);
     RUN_TEST(test_can_sender_tasks_each_message_first_runs_at_its_id);
-    RUN_TEST(test_can_sender_tasks_get_message_receives_the_template);
+    RUN_TEST(test_can_sender_tasks_frames_have_a_template_id_and_data);
     RUN_TEST(test_can_sender_tasks_message_runs_at_its_period);
     RUN_TEST(test_can_sender_tasks_built_message_is_sent);
     RUN_TEST(test_can_sender_tasks_message_failing_to_build_is_not_sent);
-    RUN_TEST(test_can_sender_tasks_message_on_unknown_network_is_not_sent);
     RUN_TEST(test_can_sender_tasks_silence_low_priority);
     RUN_TEST(test_can_sender_tasks_unsilence_priority_resumes);
     RUN_TEST(test_can_sender_tasks_silence_network_before_init_is_rejected);

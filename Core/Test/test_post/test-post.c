@@ -22,7 +22,6 @@ FAKE_VALUE_FUNC(uint32_t, mock_buzzer_tick);
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, mock_can_send, const struct CanCommunicationFrame *);
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, mock_can_on_receive, struct CanCommunicationFrame *);
 FAKE_VALUE_FUNC(uint32_t, mock_can_sender_tasks_get_tick);
-FAKE_VALUE_FUNC(enum CanSenderReturnCode, mock_can_sender_tasks_get_message, enum CanSenderMessageId, struct CanSenderMessage *);
 FAKE_VALUE_FUNC(uint32_t, mock_ecu_tasks_get_tick);
 FAKE_VALUE_FUNC(uint32_t, mock_ecu_watchdogs_get_tick);
 FAKE_VALUE_FUNC(enum RaspberryReturnCode, mock_raspberry_pin_control, enum RaspberryControlPinState);
@@ -65,7 +64,6 @@ EAGLETRT_STATIC void build_default_valid_config(struct PostConfig *cfg) {
         cfg->buzzer_tick_ptrs[i] = mock_buzzer_tick;
     }
 
-    cfg->can_sender_tasks_config.get_message = mock_can_sender_tasks_get_message;
     cfg->can_sender_tasks_config.get_tick = mock_can_sender_tasks_get_tick;
     cfg->ecu_tasks_config.get_tick = mock_ecu_tasks_get_tick;
     cfg->ecu_watchdogs_get_tick = mock_ecu_watchdogs_get_tick;
