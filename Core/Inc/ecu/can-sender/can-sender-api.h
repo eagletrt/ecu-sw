@@ -12,13 +12,6 @@
 #include "can-sender.h"
 
 /*!
- * \brief Initialize the CAN sender module.
- *
- * \retval CAN_SENDER_RC_OK The module has been initialized.
- */
-enum CanSenderReturnCode can_sender_api_init(void);
-
-/*!
  * \brief Fill the payload of a CAN message with the current data.
  *
  * \details Before the call, the caller must set the network field of the message

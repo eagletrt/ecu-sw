@@ -83,11 +83,4 @@ struct CanSenderMessage {
     enum CanCommunicationNetwork network; /*!< CAN network of the message */
 };
 
-/*!
- * \brief Internal state of the CAN sender module.
- */
-struct CanSenderHandler {
-    uint32_t build_time; /*!< Firmware build time as a Unix timestamp in seconds, 0 if unavailable */
-};
-
 #endif // CAN_SENDER_H

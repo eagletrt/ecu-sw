@@ -17,9 +17,6 @@
 #include "tsac-api.h"
 #include "temperatures-api.h"
 
-/*! \brief Internal state of the CAN sender module. */
-EAGLETRT_STATIC struct CanSenderHandler can_sender_handler;
-
 /*!
  * \brief Clear a primary network message, preserving its frame identifier.
  *
@@ -132,7 +129,7 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_ecu_version_mess
 EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_ecu_version_info_message(struct CanSenderPrimaryMessage *message) {
     struct CanPrimaryEcuversioninfo *payload = &message->payload.ecuversioninfo;
 
-    payload->build_time = can_sender_handler.build_time;
+    payload->build_time = ECU_BUILD_TIME;
     payload->commit_hash = ECU_VERSION_COMMIT_HASH;
     payload->dirty = ECU_VERSION_DIRTY;
 
@@ -336,19 +333,6 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_shutdown_ecu_mes
 
     payload->voltage_in = shutdown_api_get_voltage(SHUTDOWN_NAME_BEFORE_ECU);
     payload->voltage_out = shutdown_api_get_voltage(SHUTDOWN_NAME_AFTER_ECU);
-
-    return CAN_SENDER_RC_OK;
-}
-
-enum CanSenderReturnCode can_sender_api_init(void) {
-    memset(&can_sender_handler, 0, sizeof(can_sender_handler));
-
-    // __DATE__ and __TIME__ are in the local time of the build machine, mktime treats them as the local time of the target
-    struct tm time = { 0 };
-    if (strptime(__DATE__ " " __TIME__, "%b %d %Y %H:%M:%S", &time) != NULL) {
-        const time_t build_time = mktime(&time);
-        can_sender_handler.build_time = (build_time < 0) ? 0U : (uint32_t)build_time;
-    }
 
     return CAN_SENDER_RC_OK;
 }

@@ -67,10 +67,6 @@ enum PostReturnCode post_api_do_init(struct PostConfig *post_config) {
         final_status = POST_RC_ERROR;
     }
 
-    if (can_sender_api_init() != CAN_SENDER_RC_OK) {
-        final_status = POST_RC_ERROR;
-    }
-
     if (can_sender_tasks_api_init(&post_config->can_sender_tasks_config) != CAN_SENDER_TASKS_RC_OK) {
         final_status = POST_RC_ERROR;
     }
