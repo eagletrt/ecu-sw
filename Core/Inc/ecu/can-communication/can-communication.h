@@ -50,7 +50,7 @@ enum CanCommunicationReturnCode {
 /*!
  * \brief Identifiers for the physical CAN networks managed by the ECU.
  */
-enum CanCommunicationNetwork {
+enum CanCommunicationNetwork : uint8_t {
     CAN_COMMUNICATION_NETWORK_PRIMARY,   /*!< Target the Primary CAN bus. */
     CAN_COMMUNICATION_NETWORK_SECONDARY, /*!< Target the Secondary CAN bus. */
     CAN_COMMUNICATION_NETWORK_INVERTER,  /*!< Target the Inverters CAN bus. */

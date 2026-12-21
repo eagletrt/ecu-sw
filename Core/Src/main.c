@@ -252,14 +252,6 @@ int main(void) {
         EAGLETRT_API_UNUSED(ecu_tasks_api_routine());
         EAGLETRT_API_UNUSED(ecu_watchdogs_api_routine());
         EAGLETRT_API_UNUSED(can_sender_tasks_api_routine());
-
-        //run the fsm
-        // EAGLETRT_API_UNUSED(ecu_fsm_api_run(&fsm_data));
-
-        // Service the asynchronous buzzers once per loop, regardless of FSM state.
-        // Sounds are triggered elsewhere with buzzer_api_request()
-        EAGLETRT_API_UNUSED(buzzer_api_poll(BUZZER_TYPE_R2D));
-        EAGLETRT_API_UNUSED(buzzer_api_poll(BUZZER_TYPE_ASSI));
     }
     /* USER CODE END 3 */
 }

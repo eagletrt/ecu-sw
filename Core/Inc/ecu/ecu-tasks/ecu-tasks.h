@@ -19,6 +19,8 @@ constexpr uint16_t ecu_tasks_can_tx_period_ms = 1U;
 constexpr uint16_t ecu_tasks_can_rx_period_ms = 1U;
 /*! \brief Period of the ADC conversion task in milliseconds. */
 constexpr uint16_t ecu_tasks_adc_period_ms = 100U;
+/*! \brief Period of the buzzer polling task in milliseconds. */
+constexpr uint16_t ecu_tasks_buzzer_period_ms = 10U;
 
 /*!
  * \brief Callback returning the current tick, expected in milliseconds.
@@ -31,15 +33,12 @@ typedef uint32_t (*ecu_tasks_get_tick_callback)(void);
  * \brief Identifiers of the periodic ECU tasks.
  */
 enum EcuTasksId : uint8_t {
-    ECU_TASKS_FSM_RUN,          /*!< Run the FSM */
-    ECU_TASKS_CAN_TX_PRIMARY,   /*!< Send the queued frames on the primary network */
-    ECU_TASKS_CAN_RX_PRIMARY,   /*!< Process the received frames of the primary network */
-    ECU_TASKS_CAN_TX_SECONDARY, /*!< Send the queued frames on the secondary network */
-    ECU_TASKS_CAN_RX_SECONDARY, /*!< Process the received frames of the secondary network */
-    ECU_TASKS_CAN_TX_INVERTERS, /*!< Send the queued frames on the inverters network */
-    ECU_TASKS_CAN_RX_INVERTERS, /*!< Process the received frames of the inverters network */
-    ECU_TASKS_ADC_RUN,          /*!< Run the shutdown ADC conversion */
-    ECU_TASKS_COUNT,            /*!< Number of tasks, not a valid task */
+    ECU_TASKS_FSM_RUN,     /*!< Run the FSM */
+    ECU_TASKS_CAN_TX,      /*!< Send the queued frames on all the networks */
+    ECU_TASKS_CAN_RX,      /*!< Process the received frames on all the networks */
+    ECU_TASKS_ADC_RUN,     /*!< Run the shutdown ADC conversion */
+    ECU_TASKS_BUZZER_POLL, /*!< Poll the buzzers */
+    ECU_TASKS_COUNT,       /*!< Number of tasks, not a valid task */
 };
 
 /*!

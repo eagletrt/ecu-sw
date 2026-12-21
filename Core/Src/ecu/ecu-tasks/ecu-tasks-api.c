@@ -11,34 +11,12 @@
 #include "ecu-fsm-api.h"
 #include "can-communication-api.h"
 #include "shutdown-api.h"
+#include "buzzer-api.h"
 
 static_assert(ECU_TASKS_COUNT <= TASKS_MAX_COUNT, "The task count exceeds the maximum amount of tasks allowed. Increase TASKS_MAX_COUNT or remove some task.");
 
 /*! \brief Internal state of the ECU tasks module. */
 EAGLETRT_STATIC struct EcuTasksHandler ecu_tasks_handler;
-
-/*!
- * \brief Get the CAN network handled by a CAN task.
- *
- * \param[in] task_id Identifier of the task.
- *
- * \return The network of the task, CAN_COMMUNICATION_NETWORK_COUNT if it is not a CAN task.
- */
-EAGLETRT_STATIC enum CanCommunicationNetwork prv_ecu_tasks_can_network(enum EcuTasksId task_id) {
-    switch (task_id) {
-        case ECU_TASKS_CAN_TX_PRIMARY:
-        case ECU_TASKS_CAN_RX_PRIMARY:
-            return CAN_COMMUNICATION_NETWORK_PRIMARY;
-        case ECU_TASKS_CAN_TX_SECONDARY:
-        case ECU_TASKS_CAN_RX_SECONDARY:
-            return CAN_COMMUNICATION_NETWORK_SECONDARY;
-        case ECU_TASKS_CAN_TX_INVERTERS:
-        case ECU_TASKS_CAN_RX_INVERTERS:
-            return CAN_COMMUNICATION_NETWORK_INVERTER;
-        default:
-            return CAN_COMMUNICATION_NETWORK_COUNT;
-    }
-}
 
 /*!
  * \brief Task function that runs the FSM.
@@ -47,25 +25,34 @@ EAGLETRT_STATIC enum CanCommunicationNetwork prv_ecu_tasks_can_network(enum EcuT
  */
 EAGLETRT_STATIC void prv_ecu_tasks_fsm_run(uint8_t task_id) {
     EAGLETRT_API_UNUSED(task_id);
+
     EAGLETRT_API_UNUSED(ecu_fsm_api_run(NULL));
 }
 
 /*!
  * \brief Task function that sends the queued frames of the task's network.
  *
- * \param[in] task_id Identifier of the task, selects the network.
+ * \param[in] task_id Unused.
  */
-EAGLETRT_STATIC void prv_ecu_tasks_tx(uint8_t task_id) {
-    EAGLETRT_API_UNUSED(can_communication_api_process_tx(prv_ecu_tasks_can_network(task_id)));
+EAGLETRT_STATIC void prv_ecu_tasks_can_tx(uint8_t task_id) {
+    EAGLETRT_API_UNUSED(task_id);
+
+    for (uint8_t network = 0U; network < CAN_COMMUNICATION_NETWORK_COUNT; ++network) {
+        EAGLETRT_API_UNUSED(can_communication_api_process_tx(network));
+    }
 }
 
 /*!
  * \brief Task function that processes the received frames of the task's network.
  *
- * \param[in] task_id Identifier of the task, selects the network.
+ * \param[in] task_id Unused.
  */
-EAGLETRT_STATIC void prv_ecu_tasks_rx(uint8_t task_id) {
-    EAGLETRT_API_UNUSED(can_communication_api_process_rx(prv_ecu_tasks_can_network(task_id)));
+EAGLETRT_STATIC void prv_ecu_tasks_can_rx(uint8_t task_id) {
+    EAGLETRT_API_UNUSED(task_id);
+
+    for (uint8_t network = 0U; network < CAN_COMMUNICATION_NETWORK_COUNT; ++network) {
+        EAGLETRT_API_UNUSED(can_communication_api_process_rx(network));
+    }
 }
 
 /*!
@@ -75,7 +62,20 @@ EAGLETRT_STATIC void prv_ecu_tasks_rx(uint8_t task_id) {
  */
 EAGLETRT_STATIC void prv_ecu_tasks_adc_run(uint8_t task_id) {
     EAGLETRT_API_UNUSED(task_id);
+
     EAGLETRT_API_UNUSED(shutdown_api_run_conversion());
+}
+
+/*!
+ * \brief Task function that polls the buzzers.
+ *
+ * \param[in] task_id Unused.
+ */
+EAGLETRT_STATIC void prv_ecu_tasks_buzzer_poll(uint8_t task_id) {
+    EAGLETRT_API_UNUSED(task_id);
+
+    EAGLETRT_API_UNUSED(buzzer_api_poll(BUZZER_TYPE_R2D));
+    EAGLETRT_API_UNUSED(buzzer_api_poll(BUZZER_TYPE_ASSI));
 }
 
 /*!
@@ -97,27 +97,16 @@ EAGLETRT_STATIC void prv_ecu_tasks_adc_run(uint8_t task_id) {
         .start = (id),                \
     }
 
-/*! \brief Initialize the settings of a CAN transmission task. */
-#define CAN_TX_TASK(id) TASK(id, ecu_tasks_can_tx_period_ms, prv_ecu_tasks_tx)
-
-/*! \brief Initialize the settings of a CAN reception task. */
-#define CAN_RX_TASK(id) TASK(id, ecu_tasks_can_rx_period_ms, prv_ecu_tasks_rx)
-
 /*! \brief Settings of each ECU task, indexed by EcuTasksId. */
 EAGLETRT_STATIC TaskList tasks = {
     TASK(ECU_TASKS_FSM_RUN, ecu_tasks_fsm_period_ms, prv_ecu_tasks_fsm_run),
-    CAN_TX_TASK(ECU_TASKS_CAN_TX_PRIMARY),
-    CAN_RX_TASK(ECU_TASKS_CAN_RX_PRIMARY),
-    CAN_TX_TASK(ECU_TASKS_CAN_TX_SECONDARY),
-    CAN_RX_TASK(ECU_TASKS_CAN_RX_SECONDARY),
-    CAN_TX_TASK(ECU_TASKS_CAN_TX_INVERTERS),
-    CAN_RX_TASK(ECU_TASKS_CAN_RX_INVERTERS),
+    TASK(ECU_TASKS_CAN_TX, ecu_tasks_can_tx_period_ms, prv_ecu_tasks_can_tx),
+    TASK(ECU_TASKS_CAN_RX, ecu_tasks_can_rx_period_ms, prv_ecu_tasks_can_rx),
     TASK(ECU_TASKS_ADC_RUN, ecu_tasks_adc_period_ms, prv_ecu_tasks_adc_run),
+    TASK(ECU_TASKS_BUZZER_POLL, ecu_tasks_buzzer_period_ms, prv_ecu_tasks_buzzer_poll),
 };
 
 #undef TASK
-#undef CAN_TX_TASK
-#undef CAN_RX_TASK
 
 enum EcuTasksReturnCode ecu_tasks_api_init(struct EcuTasksConfig *config) {
     if (config == NULL || config->get_tick == NULL) {
@@ -128,7 +117,10 @@ enum EcuTasksReturnCode ecu_tasks_api_init(struct EcuTasksConfig *config) {
 
     ecu_tasks_handler.config = config;
 
-    if (tasks_api_init(&ecu_tasks_handler.tasks_handler, tasks, ECU_TASKS_COUNT, ecu_tasks_handler.config->get_tick) != TASKS_RC_OK) {
+    if (tasks_api_init(&ecu_tasks_handler.tasks_handler,
+                       tasks,
+                       ECU_TASKS_COUNT,
+                       ecu_tasks_handler.config->get_tick) != TASKS_RC_OK) {
         return ECU_TASKS_RC_ERROR;
     }
 
