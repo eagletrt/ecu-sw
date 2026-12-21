@@ -296,61 +296,76 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_api_get_shutdown_ecu_mes
     return CAN_SENDER_RC_OK;
 }
 
+/*!
+ * \brief Fills the payload of a primary network message.
+ *
+ * \param[out] primary_message Message whose payload is filled.
+ *
+ * \return The result of the build.
+ */
+typedef enum CanSenderReturnCode (*can_sender_get_primary_message_callback)(struct CanSenderPrimaryMessage *primary_message);
+
+/*!
+ * \brief Fills the payload of a secondary network message.
+ *
+ * \param[out] secondary_message Message whose payload is filled.
+ *
+ * \return The result of the build.
+ */
+typedef enum CanSenderReturnCode (*can_sender_get_secondary_message_callback)(struct CanSenderSecondaryMessage *secondary_message);
+
+/*!
+ * \brief Fills the payload of an inverters network message.
+ *
+ * \param[out] inverters_message Message whose payload is filled.
+ *
+ * \return The result of the build.
+ */
+typedef enum CanSenderReturnCode (*can_sender_get_inverters_message_callback)(struct CanSenderInvertersMessage *inverters_message);
+
+/*!
+ * \brief Builder of each primary network message, indexed by CanSenderMessageId.
+ *
+ * \details A NULL entry means the message is not sent on the primary network.
+ */
+EAGLETRT_STATIC const can_sender_get_primary_message_callback prv_can_sender_primary_message_get[CAN_SENDER_MESSAGE_COUNT] = {
+    [CAN_SENDER_MESSAGE_ECU_FSM] = prv_can_sender_api_get_ecu_fsm_message,
+    [CAN_SENDER_MESSAGE_ECU_VERSION] = prv_can_sender_api_get_ecu_version_message,
+    [CAN_SENDER_MESSAGE_ECU_VERSION_INFO] = prv_can_sender_api_get_ecu_version_info_message,
+    [CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION] = prv_can_sender_api_get_ecu_libcan_version_message,
+    [CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO] = prv_can_sender_api_get_ecu_libcan_version_info_message,
+    [CAN_SENDER_MESSAGE_MOTOR_TEMPERATURE] = prv_can_sender_api_get_motor_temperature_message,
+    [CAN_SENDER_MESSAGE_INVERTER_TEMPERATURE] = prv_can_sender_api_get_inverter_temperature_message,
+    [CAN_SENDER_MESSAGE_BMS_SET] = prv_can_sender_api_get_bms_set_message,
+    [CAN_SENDER_MESSAGE_SHUTDOWN_ECU] = prv_can_sender_api_get_shutdown_ecu_message,
+    [CAN_SENDER_MESSAGE_INVERTER_TELEMETRY] = prv_can_sender_api_get_inverter_telemetry_message,
+    [CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED] = prv_can_sender_api_get_ecu_torque_requested_message,
+    [CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS] = prv_can_sender_api_get_motor_torque_readings_message,
+    [CAN_SENDER_MESSAGE_MOTOR_SPEED] = prv_can_sender_api_get_motor_speed_message,
+};
+
 enum CanSenderReturnCode can_sender_api_get_message(enum CanSenderMessageId message_id, struct CanSenderMessage *message) {
     if (message == NULL) {
         return CAN_SENDER_RC_NULL_POINTER;
+    }
+
+    if (message_id >= CAN_SENDER_MESSAGE_COUNT) {
+        return CAN_SENDER_RC_INVALID_MESSAGE;
     }
 
     prv_can_sender_reset_message(message);
 
     switch (message->network) {
         case CAN_COMMUNICATION_NETWORK_PRIMARY: {
+            if (prv_can_sender_primary_message_get[message_id] == NULL) {
+                return CAN_SENDER_RC_INVALID_MESSAGE;
+            }
+
             struct CanSenderPrimaryMessage *primary_message = &message->primary;
 
-            switch (message_id) {
-                case CAN_SENDER_MESSAGE_ECU_FSM:
-                    return prv_can_sender_api_get_ecu_fsm_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_ECU_VERSION:
-                    return prv_can_sender_api_get_ecu_version_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_ECU_VERSION_INFO:
-                    return prv_can_sender_api_get_ecu_version_info_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION:
-                    return prv_can_sender_api_get_ecu_libcan_version_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO:
-                    return prv_can_sender_api_get_ecu_libcan_version_info_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_MOTOR_TEMPERATURE:
-                    return prv_can_sender_api_get_motor_temperature_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_INVERTER_TEMPERATURE:
-                    return prv_can_sender_api_get_inverter_temperature_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_BMS_SET:
-                    return prv_can_sender_api_get_bms_set_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_SHUTDOWN_ECU:
-                    return prv_can_sender_api_get_shutdown_ecu_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_INVERTER_TELEMETRY:
-                    return prv_can_sender_api_get_inverter_telemetry_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED:
-                    return prv_can_sender_api_get_ecu_torque_requested_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS:
-                    return prv_can_sender_api_get_motor_torque_readings_message(primary_message);
-
-                case CAN_SENDER_MESSAGE_MOTOR_SPEED:
-                    return prv_can_sender_api_get_motor_speed_message(primary_message);
-
-                default:
-                    return CAN_SENDER_RC_INVALID_MESSAGE;
-            }
+            return prv_can_sender_primary_message_get[message_id](primary_message);
         }
+
         default:
             return CAN_SENDER_RC_INVALID_NETWORK;
     }

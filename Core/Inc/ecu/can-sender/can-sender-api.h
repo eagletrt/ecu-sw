@@ -15,9 +15,9 @@
  * \brief Fill the payload of a CAN message with the current data.
  *
  * \details Before the call, the caller must set the network field of the message
- * and the frame identifier matching message_id. Both are preserved, while the rest
- * of the network specific message is cleared before being filled.
- * The frame identifier is not derived from message_id.
+ * and the frame identifier matching message_id. Both are preserved, while the payload
+ * is cleared before being filled. The frame identifier is not derived from message_id.
+ * An out-of-range message_id leaves the message unchanged.
  *
  * \param[in] message_id Identifier of the message to build.
  * \param[in, out] message Message to fill.
