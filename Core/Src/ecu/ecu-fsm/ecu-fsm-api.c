@@ -279,7 +279,7 @@ EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum EcuFsmStateId state, struct
  * \brief Log the new state and update the FSM info when the state changes
  */
 EAGLETRT_STATIC void prv_ecu_fsm_log_and_update_info_on_state_change(void) {
-    EAGLETRT_STATIC enum EcuFsmStateId last_logged = ECU_FSM_STATE_COUNT; // sentinel: nothing logged yet
+    static enum EcuFsmStateId last_logged = ECU_FSM_STATE_COUNT; // sentinel: nothing logged yet
     const enum EcuFsmStateId state = ecu_fsm_api_get_state();
 
     if (state != last_logged) {
@@ -298,6 +298,10 @@ EAGLETRT_STATIC void prv_ecu_fsm_log_and_update_info_on_state_change(void) {
  * \retval ECU_FSM_RC_ERROR if the transition is not allowed
  */
 EAGLETRT_STATIC enum EcuFsmReturnCode prv_ecu_fsm_transition_to(enum EcuFsmStateId state) {
+    if (ecu_fsm_handler.internal_handler.requested_state == ECU_FSM_STATE_FATAL && state != ECU_FSM_STATE_FATAL) {
+        return ECU_FSM_RC_INVALID_TRANSITION;
+    }
+
     if (fsm_api_transition_to(&ecu_fsm_handler.internal_handler, state) != FSM_RC_OK) {
         return ECU_FSM_RC_ERROR;
     }

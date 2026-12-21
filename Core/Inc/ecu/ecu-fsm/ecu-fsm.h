@@ -50,8 +50,9 @@ enum EcuFsmStateId : uint8_t {
  * \brief Return codes for the FSM functions.
  */
 enum EcuFsmReturnCode {
-    ECU_FSM_RC_OK,    /*!< Operation completed successfully */
-    ECU_FSM_RC_ERROR, /*!< An error has occourred */
+    ECU_FSM_RC_OK,                 /*!< Operation completed successfully */
+    ECU_FSM_RC_INVALID_TRANSITION, /*!< An invalid transition has been attempted */
+    ECU_FSM_RC_ERROR,              /*!< An error has occourred */
 };
 
 /*!
