@@ -31,7 +31,6 @@ extern struct CanCommunicationHandler handler;
 extern struct CanSenderTasksHandler can_sender_tasks_handler;
 extern struct CanSenderTask can_sender_tasks[CAN_SENDER_MESSAGE_COUNT];
 extern struct CanSenderMessage messages[CAN_SENDER_MESSAGE_COUNT];
-extern struct CanSenderHandler can_sender_handler;
 
 FAKE_VALUE_FUNC(enum CanSenderReturnCode, fake_get_message, enum CanSenderMessageId, struct CanSenderMessage *);
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, fake_can_send, const struct CanCommunicationFrame *);
@@ -157,10 +156,6 @@ static enum CanSenderReturnCode prv_test_build(enum CanSenderMessageId id, struc
     return can_sender_api_get_message(id, message);
 }
 
-void test_can_sender_init_succeeds(void) {
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_init());
-}
-
 void test_can_sender_get_message_null_is_rejected(void) {
     TEST_ASSERT_EQUAL(CAN_SENDER_RC_NULL_POINTER, can_sender_api_get_message(CAN_SENDER_MESSAGE_ECU_FSM, NULL));
 }
@@ -176,6 +171,15 @@ void test_can_sender_get_message_on_unsupported_network_is_rejected(void) {
 void test_can_sender_get_message_unknown_id_is_rejected(void) {
     struct CanSenderMessage message = { .network = CAN_COMMUNICATION_NETWORK_PRIMARY };
     TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_MESSAGE, can_sender_api_get_message(CAN_SENDER_MESSAGE_COUNT, &message));
+}
+
+void test_can_sender_get_message_unknown_id_leaves_message_unchanged(void) {
+    struct CanSenderMessage message = messages[CAN_SENDER_MESSAGE_ECU_FSM];
+    memset(&message.primary.payload, 0xAA, sizeof(message.primary.payload));
+    const struct CanSenderMessage expected = message;
+
+    TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_MESSAGE, can_sender_api_get_message(CAN_SENDER_MESSAGE_COUNT, &message));
+    TEST_ASSERT_EQUAL_MEMORY(&expected, &message, sizeof(message));
 }
 
 void test_can_sender_get_message_clears_payload_and_keeps_id_and_network(void) {
@@ -216,12 +220,10 @@ void test_can_sender_ecu_version_message(void) {
 }
 
 void test_can_sender_ecu_version_info_message(void) {
-    can_sender_api_init();
     struct CanSenderMessage message;
     prv_test_build(CAN_SENDER_MESSAGE_ECU_VERSION_INFO, &message);
 
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(0U, can_sender_handler.build_time, "build time not parsed");
-    TEST_ASSERT_EQUAL_UINT32(can_sender_handler.build_time, message.primary.payload.ecuversioninfo.build_time);
+    TEST_ASSERT_EQUAL_UINT32(ECU_BUILD_TIME, message.primary.payload.ecuversioninfo.build_time);
     TEST_ASSERT_EQUAL_UINT32(ECU_VERSION_COMMIT_HASH, message.primary.payload.ecuversioninfo.commit_hash);
     TEST_ASSERT_EQUAL(ECU_VERSION_DIRTY, message.primary.payload.ecuversioninfo.dirty);
 }
@@ -467,10 +469,10 @@ void test_can_sender_tasks_last_silence_call_wins(void) {
 int main(void) {
     UNITY_BEGIN();
 
-    RUN_TEST(test_can_sender_init_succeeds);
     RUN_TEST(test_can_sender_get_message_null_is_rejected);
     RUN_TEST(test_can_sender_get_message_on_unsupported_network_is_rejected);
     RUN_TEST(test_can_sender_get_message_unknown_id_is_rejected);
+    RUN_TEST(test_can_sender_get_message_unknown_id_leaves_message_unchanged);
     RUN_TEST(test_can_sender_get_message_clears_payload_and_keeps_id_and_network);
     RUN_TEST(test_can_sender_every_message_builds);
     RUN_TEST(test_can_sender_ecu_fsm_message);

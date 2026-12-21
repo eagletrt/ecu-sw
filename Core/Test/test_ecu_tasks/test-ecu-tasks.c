@@ -4,15 +4,14 @@
  * \date 2026-12-19
  *
  * \brief Unit tests using FFF for testing the ECU tasks module.
- * \details Checks the task table, the network of each CAN task and the schedule. The schedule
- *     tests swap every task function for a fake before init, as the scheduler copies the
- *     table, so the real FSM, CAN and ADC code never runs.
+ * \details Checks the task table and the schedule. The schedule tests swap every task
+ *     function for a fake before init, as the scheduler copies the table, so the real FSM,
+ *     CAN, ADC and buzzer code never runs.
  */
 
 #include "unity.h"
 #include "fff.h"
 #include "ecu-tasks-api.h"
-#include "can-communication-api.h"
 #include <string.h>
 
 DEFINE_FFF_GLOBALS;
@@ -20,11 +19,11 @@ DEFINE_FFF_GLOBALS;
 extern struct EcuTasksHandler ecu_tasks_handler;
 extern TaskList tasks;
 
-extern enum CanCommunicationNetwork prv_ecu_tasks_can_network(enum EcuTasksId task_id);
 extern void prv_ecu_tasks_fsm_run(uint8_t task_id);
-extern void prv_ecu_tasks_tx(uint8_t task_id);
-extern void prv_ecu_tasks_rx(uint8_t task_id);
+extern void prv_ecu_tasks_can_tx(uint8_t task_id);
+extern void prv_ecu_tasks_can_rx(uint8_t task_id);
 extern void prv_ecu_tasks_adc_run(uint8_t task_id);
+extern void prv_ecu_tasks_buzzer_poll(uint8_t task_id);
 
 FAKE_VOID_FUNC(fake_task, uint8_t);
 
@@ -146,40 +145,17 @@ void test_ecu_tasks_table_functions_and_periods(void) {
     TEST_ASSERT_EQUAL_PTR(prv_ecu_tasks_fsm_run, tasks[ECU_TASKS_FSM_RUN].function);
     TEST_ASSERT_EQUAL_UINT16(ecu_tasks_fsm_period_ms, tasks[ECU_TASKS_FSM_RUN].interval);
 
-    const enum EcuTasksId tx_ids[] = { ECU_TASKS_CAN_TX_PRIMARY, ECU_TASKS_CAN_TX_SECONDARY, ECU_TASKS_CAN_TX_INVERTERS };
-    const enum EcuTasksId rx_ids[] = { ECU_TASKS_CAN_RX_PRIMARY, ECU_TASKS_CAN_RX_SECONDARY, ECU_TASKS_CAN_RX_INVERTERS };
-    for (size_t i = 0U; i < 3U; i++) {
-        TEST_ASSERT_EQUAL_PTR(prv_ecu_tasks_tx, tasks[tx_ids[i]].function);
-        TEST_ASSERT_EQUAL_UINT16(ecu_tasks_can_tx_period_ms, tasks[tx_ids[i]].interval);
-        TEST_ASSERT_EQUAL_PTR(prv_ecu_tasks_rx, tasks[rx_ids[i]].function);
-        TEST_ASSERT_EQUAL_UINT16(ecu_tasks_can_rx_period_ms, tasks[rx_ids[i]].interval);
-    }
+    TEST_ASSERT_EQUAL_PTR(prv_ecu_tasks_can_tx, tasks[ECU_TASKS_CAN_TX].function);
+    TEST_ASSERT_EQUAL_UINT16(ecu_tasks_can_tx_period_ms, tasks[ECU_TASKS_CAN_TX].interval);
+
+    TEST_ASSERT_EQUAL_PTR(prv_ecu_tasks_can_rx, tasks[ECU_TASKS_CAN_RX].function);
+    TEST_ASSERT_EQUAL_UINT16(ecu_tasks_can_rx_period_ms, tasks[ECU_TASKS_CAN_RX].interval);
 
     TEST_ASSERT_EQUAL_PTR(prv_ecu_tasks_adc_run, tasks[ECU_TASKS_ADC_RUN].function);
     TEST_ASSERT_EQUAL_UINT16(ecu_tasks_adc_period_ms, tasks[ECU_TASKS_ADC_RUN].interval);
-}
 
-/* CAN network of each task */
-
-void test_ecu_tasks_can_network_primary(void) {
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_PRIMARY, prv_ecu_tasks_can_network(ECU_TASKS_CAN_TX_PRIMARY));
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_PRIMARY, prv_ecu_tasks_can_network(ECU_TASKS_CAN_RX_PRIMARY));
-}
-
-void test_ecu_tasks_can_network_secondary(void) {
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_SECONDARY, prv_ecu_tasks_can_network(ECU_TASKS_CAN_TX_SECONDARY));
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_SECONDARY, prv_ecu_tasks_can_network(ECU_TASKS_CAN_RX_SECONDARY));
-}
-
-void test_ecu_tasks_can_network_inverters(void) {
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_INVERTER, prv_ecu_tasks_can_network(ECU_TASKS_CAN_TX_INVERTERS));
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_INVERTER, prv_ecu_tasks_can_network(ECU_TASKS_CAN_RX_INVERTERS));
-}
-
-void test_ecu_tasks_can_network_of_non_can_tasks_is_count(void) {
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_COUNT, prv_ecu_tasks_can_network(ECU_TASKS_FSM_RUN));
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_COUNT, prv_ecu_tasks_can_network(ECU_TASKS_ADC_RUN));
-    TEST_ASSERT_EQUAL(CAN_COMMUNICATION_NETWORK_COUNT, prv_ecu_tasks_can_network(ECU_TASKS_COUNT));
+    TEST_ASSERT_EQUAL_PTR(prv_ecu_tasks_buzzer_poll, tasks[ECU_TASKS_BUZZER_POLL].function);
+    TEST_ASSERT_EQUAL_UINT16(ecu_tasks_buzzer_period_ms, tasks[ECU_TASKS_BUZZER_POLL].interval);
 }
 
 /* Schedule */
@@ -215,8 +191,16 @@ void test_ecu_tasks_adc_runs_every_100_ms(void) {
     prv_test_init_with_fake_tasks();
     prv_test_run_until(1000U);
 
-    // Runs at ticks 7, 107, ..., 907.
+    // Runs at ticks 3, 103, ..., 903.
     TEST_ASSERT_EQUAL_UINT32(10U, task_calls[ECU_TASKS_ADC_RUN]);
+}
+
+void test_ecu_tasks_buzzer_poll_runs_every_10_ms(void) {
+    prv_test_init_with_fake_tasks();
+    prv_test_run_until(1000U);
+
+    // Runs at ticks 4, 14, ..., 994.
+    TEST_ASSERT_EQUAL_UINT32(100U, task_calls[ECU_TASKS_BUZZER_POLL]);
 }
 
 void test_ecu_tasks_late_routine_runs_each_task_once(void) {
@@ -243,15 +227,11 @@ int main(void) {
     RUN_TEST(test_ecu_tasks_table_start_is_staggered_by_id);
     RUN_TEST(test_ecu_tasks_table_functions_and_periods);
 
-    RUN_TEST(test_ecu_tasks_can_network_primary);
-    RUN_TEST(test_ecu_tasks_can_network_secondary);
-    RUN_TEST(test_ecu_tasks_can_network_inverters);
-    RUN_TEST(test_ecu_tasks_can_network_of_non_can_tasks_is_count);
-
     RUN_TEST(test_ecu_tasks_nothing_runs_without_a_routine_call);
     RUN_TEST(test_ecu_tasks_each_task_first_runs_at_its_id);
     RUN_TEST(test_ecu_tasks_one_ms_tasks_run_every_tick);
     RUN_TEST(test_ecu_tasks_adc_runs_every_100_ms);
+    RUN_TEST(test_ecu_tasks_buzzer_poll_runs_every_10_ms);
     RUN_TEST(test_ecu_tasks_late_routine_runs_each_task_once);
 
     return UNITY_END();
