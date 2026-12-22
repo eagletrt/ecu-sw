@@ -1,3 +1,4 @@
+#include "ecu-watchdogs-api.h"
 #include "unity.h"
 #include "fff.h"
 #include "flashing-api.h"
@@ -10,7 +11,6 @@ DEFINE_FFF_GLOBALS;
 extern struct FlashingHandler flashing_handler;
 extern void prv_flashing_on_timeout(void);
 
-EAGLETRT_STATIC struct WatchdogHandler watchdog_handler;
 EAGLETRT_STATIC uint32_t test_tick = 0U;
 
 FAKE_VOID_FUNC(fake_reset);
@@ -26,8 +26,8 @@ void setUp(void) {
 
     test_tick = 0U;
 
-    watchdogs_api_init_pool(&watchdog_handler, prv_test_get_tick);
-    flashing_api_init(&watchdog_handler, fake_reset);
+    ecu_watchdogs_api_init(prv_test_get_tick);
+    flashing_api_init(fake_reset);
 }
 
 /* --- Test Cases --- */
@@ -37,18 +37,10 @@ void setUp(void) {
  * \{
  */
 
-void test_flashing_api_init_should_fail_on_null_watchdog_handler(void) {
-    memset(&flashing_handler, 0, sizeof(flashing_handler));
-
-    enum FlashingReturnCode rc = flashing_api_init(NULL, fake_reset);
-
-    TEST_ASSERT_EQUAL_MESSAGE(FLASHING_RC_NULL_POINTER, rc, "Module initialization did not fail when passed a NULL watchdog handler");
-}
-
 void test_flashing_api_init_should_fail_on_null_system_reset_callback(void) {
     memset(&flashing_handler, 0, sizeof(flashing_handler));
 
-    enum FlashingReturnCode rc = flashing_api_init(&watchdog_handler, NULL);
+    enum FlashingReturnCode rc = flashing_api_init(NULL);
 
     TEST_ASSERT_EQUAL_MESSAGE(FLASHING_RC_NULL_POINTER, rc, "Module initialization did not fail when passed a NULL system reset callback");
 }
@@ -56,17 +48,15 @@ void test_flashing_api_init_should_fail_on_null_system_reset_callback(void) {
 void test_flashing_api_init_should_not_modify_handler_on_invalid_parameters(void) {
     memset(&flashing_handler, 0, sizeof(flashing_handler));
 
-    flashing_api_init(NULL, fake_reset);
-    flashing_api_init(&watchdog_handler, NULL);
+    flashing_api_init(NULL);
 
-    TEST_ASSERT_NULL_MESSAGE(flashing_handler.watchdog_handler, "Module stored a watchdog handler even though initialization parameters were invalid");
     TEST_ASSERT_NULL_MESSAGE(flashing_handler.system_reset, "Module stored a reset callback even though initialization parameters were invalid");
 }
 
 void test_flashing_api_init_should_succeed_with_correct_parameters(void) {
     memset(&flashing_handler, 0, sizeof(flashing_handler));
 
-    enum FlashingReturnCode rc = flashing_api_init(&watchdog_handler, fake_reset);
+    enum FlashingReturnCode rc = flashing_api_init(fake_reset);
 
     TEST_ASSERT_EQUAL_MESSAGE(FLASHING_RC_OK, rc, "Module initialization reported an error under nominal, valid parameters");
 }
@@ -75,7 +65,7 @@ void test_flashing_api_init_should_clear_previous_state(void) {
     flashing_handler.is_flashing = true;
     flashing_handler.is_timed_out = true;
 
-    flashing_api_init(&watchdog_handler, fake_reset);
+    flashing_api_init(fake_reset);
 
     TEST_ASSERT_FALSE_MESSAGE(flashing_handler.is_flashing, "Module initialization did not clear a stale flashing flag");
     TEST_ASSERT_FALSE_MESSAGE(flashing_handler.is_timed_out, "Module initialization did not clear a stale timed out flag");
@@ -142,10 +132,11 @@ void test_flashing_api_restart_watchdog_should_not_affect_flashing_flag(void) {
  * \{
  */
 
-void test_flashing_api_pet_watchdog_should_fail_when_watchdog_not_running(void) {
+void test_flashing_api_pet_watchdog_should_be_a_no_op_when_watchdog_not_running(void) {
     enum FlashingReturnCode rc = flashing_api_pet_watchdog();
 
-    TEST_ASSERT_EQUAL_MESSAGE(FLASHING_RC_ERROR, rc, "Petting a watchdog that was never started did not report an error");
+    TEST_ASSERT_EQUAL_MESSAGE(FLASHING_RC_OK, rc, "Petting a watchdog that was never started should be a harmless no-op");
+    TEST_ASSERT_FALSE_MESSAGE(flashing_api_is_timed_out(), "Petting a watchdog that was never started unexpectedly set the timed out flag");
 }
 
 void test_flashing_api_pet_watchdog_should_succeed(void) {
@@ -245,7 +236,6 @@ void test_flashing_api_set_flashing_should_not_affect_timed_out_flag(void) {
 int main(void) {
     UNITY_BEGIN();
 
-    RUN_TEST(test_flashing_api_init_should_fail_on_null_watchdog_handler);
     RUN_TEST(test_flashing_api_init_should_fail_on_null_system_reset_callback);
     RUN_TEST(test_flashing_api_init_should_not_modify_handler_on_invalid_parameters);
     RUN_TEST(test_flashing_api_init_should_succeed_with_correct_parameters);
@@ -259,7 +249,7 @@ int main(void) {
     RUN_TEST(test_flashing_api_restart_watchdog_should_clear_timed_out_flag);
     RUN_TEST(test_flashing_api_restart_watchdog_should_not_affect_flashing_flag);
 
-    RUN_TEST(test_flashing_api_pet_watchdog_should_fail_when_watchdog_not_running);
+    RUN_TEST(test_flashing_api_pet_watchdog_should_be_a_no_op_when_watchdog_not_running);
     RUN_TEST(test_flashing_api_pet_watchdog_should_succeed);
     RUN_TEST(test_flashing_api_pet_watchdog_should_not_clear_timed_out_flag);
 

@@ -6,11 +6,10 @@
  */
 
 #include <unity.h>
-#include <stdbool.h>
 #include <string.h>
 #include "post-api.h"
 #include "fff.h"
-#include "eagletrt-api.h"
+#include "eagletrt.h"
 
 DEFINE_FFF_GLOBALS;
 
@@ -22,13 +21,15 @@ FAKE_VALUE_FUNC(enum BuzzerReturnCode, mock_buzzer_delay, uint32_t, float, uint3
 FAKE_VALUE_FUNC(uint32_t, mock_buzzer_tick);
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, mock_can_send, const struct CanCommunicationFrame *);
 FAKE_VALUE_FUNC(enum CanCommunicationReturnCode, mock_can_on_receive, struct CanCommunicationFrame *);
+FAKE_VALUE_FUNC(uint32_t, mock_can_sender_tasks_get_tick);
+FAKE_VALUE_FUNC(uint32_t, mock_ecu_tasks_get_tick);
+FAKE_VALUE_FUNC(uint32_t, mock_ecu_watchdogs_get_tick);
 FAKE_VALUE_FUNC(enum RaspberryReturnCode, mock_raspberry_pin_control, enum RaspberryControlPinState);
-FAKE_VALUE_FUNC(enum ShutdownReturnCode, mock_shutdown_control_relay, bool);
-FAKE_VALUE_FUNC(uint32_t, mock_pedals_get_tick);
-FAKE_VALUE_FUNC(uint32_t, mock_tsac_get_tick);
-FAKE_VALUE_FUNC(uint32_t, mock_inverters_get_tick);
+FAKE_VALUE_FUNC(enum ShutdownReturnCode, mock_shutdown_control_relay, enum ShutdownRelayState);
+FAKE_VALUE_FUNC(enum ShutdownReturnCode, mock_shutdown_run_conversion);
 FAKE_VALUE_FUNC(enum VehicleReturnCode, mock_vehicle_ptt_control, bool);
 FAKE_VALUE_FUNC(enum LightsReturnCode, mock_lights_set_state, enum LightsName, bool);
+FAKE_VOID_FUNC(mock_flashing_system_reset);
 
 /*!
  * \brief Global configuration block instance managed per-test scenario execution frame.
@@ -62,14 +63,16 @@ EAGLETRT_STATIC void build_default_valid_config(struct PostConfig *cfg) {
         cfg->buzzer_tick_ptrs[i] = mock_buzzer_tick;
     }
 
+    cfg->can_sender_tasks_config.get_tick = mock_can_sender_tasks_get_tick;
+    cfg->ecu_tasks_config.get_tick = mock_ecu_tasks_get_tick;
+    cfg->ecu_watchdogs_get_tick = mock_ecu_watchdogs_get_tick;
     cfg->raspberry_pin_control = mock_raspberry_pin_control;
     cfg->raspberry_initial_state = RASPBERRY_CONTROL_PIN_STATE_ON;
-    cfg->shutdown_control_relay = mock_shutdown_control_relay;
-    cfg->pedals_get_tick = mock_pedals_get_tick;
-    cfg->tsac_get_tick = mock_tsac_get_tick;
-    cfg->inverters_get_tick = mock_inverters_get_tick;
+    cfg->shutdown_config.control_relay = mock_shutdown_control_relay;
+    cfg->shutdown_config.run_conversion = mock_shutdown_run_conversion;
     cfg->vehicle_ptt_control = mock_vehicle_ptt_control;
     cfg->lights_set_state = mock_lights_set_state;
+    cfg->flashing_system_reset = mock_flashing_system_reset;
 }
 
 void setUp(void) {

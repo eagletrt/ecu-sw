@@ -14,7 +14,7 @@
  * \retval TSAC_RC_OK on success.
  * \retval TSAC_RC_ERROR if an error occurs during initialization.
  */
-enum TsacReturnCode tsac_api_init(tsac_get_tick_callback get_tick);
+enum TsacReturnCode tsac_api_init(void);
 
 /*!
  * \brief Sets the internal tractive system voltage safety evaluation flag.
@@ -66,14 +66,6 @@ enum TsacReturnCode tsac_api_set_tsac_status(enum CanPrimaryTsacMainboardStatus 
  * \return The current status of the TSAC mainboard as reported by the TSAC.
  */
 enum CanPrimaryTsacMainboardStatus tsac_api_get_tsac_status(void);
-
-/*!
- * \brief Periodically checks and updates the TSAC status based on the specified tick interval.
- *
- * \retval TSAC_RC_OK on success.
- * \retval TSAC_RC_ERROR if an error occurs during the periodic check.
- */
-enum TsacReturnCode tsac_api_periodically_require_tsac_status(void);
 
 /*!
  * \brief Checks if the TSAC status has timed out based on the last received timestamp.

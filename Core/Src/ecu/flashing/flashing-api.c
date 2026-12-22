@@ -1,26 +1,41 @@
+/*!
+ * \file flashing-api.c
+ * \date 2026-11-18
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
+ *
+ * \brief Implementation of the flashing module.
+ */
+
 #include <string.h>
 
 #include "flashing-api.h"
-#include "watchdogs-api.h"
+#include "ecu-watchdogs-api.h"
 
 EAGLETRT_STATIC struct FlashingHandler flashing_handler;
 
-EAGLETRT_STATIC void prv_flashing_on_timeout(void) {
+EAGLETRT_STATIC void prv_flashing_on_timeout(void *context) {
+    EAGLETRT_API_UNUSED(context);
+
     flashing_handler.is_timed_out = true;
 }
 
-enum FlashingReturnCode flashing_api_init(struct WatchdogHandler *watchdog_handler, flashing_system_reset_callback system_reset_callback) {
-    if (watchdog_handler == NULL || system_reset_callback == NULL) {
+enum FlashingReturnCode flashing_api_init(flashing_system_reset_callback system_reset_callback) {
+    if (system_reset_callback == NULL) {
         return FLASHING_RC_NULL_POINTER;
     }
 
     memset(&flashing_handler, 0U, sizeof(struct FlashingHandler));
 
-    flashing_handler.watchdog_handler = watchdog_handler;
     flashing_handler.system_reset = system_reset_callback;
 
     constexpr uint32_t flashing_watchdog_timeout = 500U;
-    watchdogs_api_init_watchdog(&flashing_handler.watchdog, flashing_watchdog_timeout, prv_flashing_on_timeout);
+
+    if (ecu_watchdogs_api_init_watchdog(&flashing_handler.watchdog,
+                                        flashing_watchdog_timeout,
+                                        prv_flashing_on_timeout,
+                                        NULL) != ECU_WATCHDOGS_RC_OK) {
+        return FLASHING_RC_ERROR;
+    }
 
     return FLASHING_RC_OK;
 }
@@ -38,7 +53,7 @@ enum FlashingReturnCode flashing_api_perform_reset(void) {
 enum FlashingReturnCode flashing_api_restart_watchdog(void) {
     flashing_handler.is_timed_out = false;
 
-    if (watchdogs_api_watchdog_restart(flashing_handler.watchdog_handler, &flashing_handler.watchdog) != WATCHDOG_RC_OK) {
+    if (ecu_watchdogs_api_restart(&flashing_handler.watchdog) != ECU_WATCHDOGS_RC_OK) {
         return FLASHING_RC_ERROR;
     }
 
@@ -46,7 +61,7 @@ enum FlashingReturnCode flashing_api_restart_watchdog(void) {
 }
 
 enum FlashingReturnCode flashing_api_pet_watchdog(void) {
-    if (watchdogs_api_watchdog_pet(flashing_handler.watchdog_handler, &flashing_handler.watchdog) != WATCHDOG_RC_OK) {
+    if (ecu_watchdogs_api_pet(&flashing_handler.watchdog) != ECU_WATCHDOGS_RC_OK) {
         return FLASHING_RC_ERROR;
     }
 

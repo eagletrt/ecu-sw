@@ -1,3 +1,11 @@
+/*!
+ * \file flashing-api.h
+ * \date 2026-11-18
+ * \authors Thomas Moretti [majorfrost173@gmail.com]
+ *
+ * \brief Public API of the flashing module.
+ */
+
 #ifndef FLASHING_API_H
 #define FLASHING_API_H
 
@@ -12,7 +20,7 @@
  * \retval FLASHING_RC_NULL_POINTER if either the pool or the reset callback are null
  * \retval FLASHING_RC_OK on a successful initialization
  */
-enum FlashingReturnCode flashing_api_init(struct WatchdogHandler *watchdog_handler, flashing_system_reset_callback system_reset_callback);
+enum FlashingReturnCode flashing_api_init(flashing_system_reset_callback system_reset_callback);
 
 /*!
  * \brief Perform a system reset

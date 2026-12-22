@@ -7,6 +7,7 @@
 
 #include "can-communication-router-api.h"
 #include "can-primary-api.h"
+#include "ecu-fsm-api.h"
 #include "inverters-api.h"
 #include "lights-api.h"
 #include "tsac-api.h"
@@ -33,7 +34,7 @@ enum CanCommunicationReturnCode can_communication_router_api_receive_primary(str
 
     switch (frame->id) {
         case CAN_PRIMARY_MESSAGE_FRAME_ID_STEERINGWHEELBUTTONSTATUS: {
-            vehicle_api_set_ts_on_button_pressed(message.steeringwheelbuttonstatus.tson);
+            vehicle_api_ts_on_button_handle_press(message.steeringwheelbuttonstatus.tson);
             vehicle_api_set_ptt(message.steeringwheelbuttonstatus.ptt);
             break;
         }
@@ -107,14 +108,31 @@ enum CanCommunicationReturnCode can_communication_router_api_receive_primary(str
         }
 
         case CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFLASHINGRX: {
-            flashing_api_perform_reset();
+            const enum EcuFsmStateId state = ecu_fsm_api_get_state();
+
+            switch (state) {
+                case ECU_FSM_STATE_FATAL:
+                case ECU_FSM_STATE_IDLE:
+                case ECU_FSM_STATE_FLASH:
+                    flashing_api_perform_reset();
+                    break;
+                default:
+                    break;
+            }
+
             break;
         }
 
         default: {
-            if (frame->id >= flashing_can_min_frame_id && frame->id <= flashing_can_max_frame_id) {
-                flashing_api_set_flashing(true);
-                flashing_api_pet_watchdog();
+            if (frame->id >= flashing_can_min_frame_id &&
+                frame->id <= flashing_can_max_frame_id) {
+                const enum EcuFsmStateId state = ecu_fsm_api_get_state();
+
+                if (state == ECU_FSM_STATE_IDLE) {
+                    flashing_api_set_flashing(true);
+                } else if (state == ECU_FSM_STATE_FLASH) {
+                    flashing_api_pet_watchdog();
+                }
             }
 
             break;

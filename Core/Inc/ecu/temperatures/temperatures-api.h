@@ -7,7 +7,7 @@
 /*!
  * \brief Initializes the temperatures API.
  *
- * \return Returns TEMPERATURES_OK if the initialization was successful, or an error code otherwise.
+ * \return Returns TEMPERATURES_RC_OK if the initialization was successful, TEMPERATURES_RC_ERROR otherwise.
  */
 enum TemperaturesReturnCode temperatures_api_init(void);
 
@@ -17,17 +17,17 @@ enum TemperaturesReturnCode temperatures_api_init(void);
  * \param temperature_name The name of the temperature to update.
  * \param temperature_value The new value of the temperature.
  *
- * \return Returns TEMPERATURES_OK if the update was successful, or an error code otherwise.
+ * \return Returns TEMPERATURES_RC_OK if the update was successful, TEMPERATURES_RC_ERROR otherwise.
  */
 enum TemperaturesReturnCode temperatures_api_update(enum TemperaturesName temperature_name, float temperature_value);
 
 /*!
- * \brief Periodically sends the temperatures to the server.
+ * \brief Get the temperature values.
  *
- * \param tick The current tick count.
+ * \param[out] temperatures The buffer where to put the temperature values.
  *
- * \return Returns TEMPERATURES_OK if the temperatures were sent successfully, or an error code otherwise.
+ * \return Returns TEMPERATURES_OK if the fetch was successful, TEMPERATURES_RC_ERROR
  */
-enum TemperaturesReturnCode temperatures_api_periodically_send_temperatures(uint32_t tick);
+enum TemperaturesReturnCode temperatures_api_get(float temperatures[TEMPERATURES_NAME_COUNT]);
 
 #endif // TEMPERATURES_API_H
