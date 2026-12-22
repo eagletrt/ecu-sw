@@ -431,19 +431,21 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_build_shutdown_ecu_messa
  * \details Holds the frame identifier and route of each message, and the payload of its last build.
  */
 EAGLETRT_STATIC struct CanSenderMessage prv_can_sender_message_table[CAN_SENDER_MESSAGE_COUNT] = {
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_FSM, CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM, prv_can_sender_build_ecu_fsm_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_VERSION, CAN_PRIMARY_MESSAGE_FRAME_ID_ECUVERSION, prv_can_sender_build_ecu_version_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_VERSION_INFO, CAN_PRIMARY_MESSAGE_FRAME_ID_ECUVERSIONINFO, prv_can_sender_build_ecu_version_info_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION, CAN_PRIMARY_MESSAGE_FRAME_ID_ECULIBCANVERSION, prv_can_sender_build_ecu_libcan_version_message),
+    // clang-format off
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_FSM,                 CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFSM,               prv_can_sender_build_ecu_fsm_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_VERSION,             CAN_PRIMARY_MESSAGE_FRAME_ID_ECUVERSION,           prv_can_sender_build_ecu_version_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_VERSION_INFO,        CAN_PRIMARY_MESSAGE_FRAME_ID_ECUVERSIONINFO,       prv_can_sender_build_ecu_version_info_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION,      CAN_PRIMARY_MESSAGE_FRAME_ID_ECULIBCANVERSION,     prv_can_sender_build_ecu_libcan_version_message),
     PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_LIBCAN_VERSION_INFO, CAN_PRIMARY_MESSAGE_FRAME_ID_ECULIBCANVERSIONINFO, prv_can_sender_build_ecu_libcan_version_info_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_MOTOR_TEMPERATURE, CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORTEMPERATURE, prv_can_sender_build_motor_temperature_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_INVERTER_TEMPERATURE, CAN_PRIMARY_MESSAGE_FRAME_ID_INVERTERTEMPERATURE, prv_can_sender_build_inverter_temperature_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_BMS_SET, CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET, prv_can_sender_build_bms_set_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_SHUTDOWN_ECU, CAN_PRIMARY_MESSAGE_FRAME_ID_SHUTDOWNECU, prv_can_sender_build_shutdown_ecu_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_INVERTER_TELEMETRY, CAN_PRIMARY_MESSAGE_FRAME_ID_INVERTERTELEMETRY, prv_can_sender_build_inverter_telemetry_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED, CAN_PRIMARY_MESSAGE_FRAME_ID_ECUTORQUEREQUESTED, prv_can_sender_build_ecu_torque_requested_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS, CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORTORQUEREADINGS, prv_can_sender_build_motor_torque_readings_message),
-    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_MOTOR_SPEED, CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORSPEED, prv_can_sender_build_motor_speed_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_MOTOR_TEMPERATURE,       CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORTEMPERATURE,     prv_can_sender_build_motor_temperature_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_INVERTER_TEMPERATURE,    CAN_PRIMARY_MESSAGE_FRAME_ID_INVERTERTEMPERATURE,  prv_can_sender_build_inverter_temperature_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_BMS_SET,                 CAN_PRIMARY_MESSAGE_FRAME_ID_BMSSET,               prv_can_sender_build_bms_set_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_SHUTDOWN_ECU,            CAN_PRIMARY_MESSAGE_FRAME_ID_SHUTDOWNECU,          prv_can_sender_build_shutdown_ecu_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_INVERTER_TELEMETRY,      CAN_PRIMARY_MESSAGE_FRAME_ID_INVERTERTELEMETRY,    prv_can_sender_build_inverter_telemetry_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_ECU_TORQUE_REQUESTED,    CAN_PRIMARY_MESSAGE_FRAME_ID_ECUTORQUEREQUESTED,   prv_can_sender_build_ecu_torque_requested_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_MOTOR_TORQUE_READINGS,   CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORTORQUEREADINGS,  prv_can_sender_build_motor_torque_readings_message),
+    PRIMARY_MESSAGE(CAN_SENDER_MESSAGE_MOTOR_SPEED,             CAN_PRIMARY_MESSAGE_FRAME_ID_MOTORSPEED,           prv_can_sender_build_motor_speed_message),
+    // clang-format on
 };
 
 #undef PRIMARY_MESSAGE
@@ -528,35 +530,17 @@ EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_send_inverters(struct Ca
     return CAN_SENDER_RC_OK;
 }
 
-enum CanSenderReturnCode can_sender_api_send_message(enum CanSenderMessageId message_id) {
-    if (message_id >= CAN_SENDER_MESSAGE_COUNT) {
-        return CAN_SENDER_RC_INVALID_MESSAGE;
-    }
-
-    struct CanSenderMessage *message = &prv_can_sender_message_table[message_id];
-
-    switch (message->route.network) {
-        case CAN_COMMUNICATION_NETWORK_PRIMARY: {
-            return prv_can_sender_send_primary(&message->primary);
-        }
-        case CAN_COMMUNICATION_NETWORK_SECONDARY: {
-            return prv_can_sender_send_secondary(&message->secondary);
-        }
-        case CAN_COMMUNICATION_NETWORK_INVERTER: {
-            return prv_can_sender_send_inverters(&message->inverters);
-        }
-        default:
-            return CAN_SENDER_RC_INVALID_NETWORK;
-    }
-}
-
-enum CanSenderReturnCode can_sender_api_build_message(enum CanSenderMessageId message_id) {
-    if (message_id >= CAN_SENDER_MESSAGE_COUNT) {
-        return CAN_SENDER_RC_INVALID_MESSAGE;
-    }
-
-    struct CanSenderMessage *message = &prv_can_sender_message_table[message_id];
-
+/*!
+ * \brief Clear the payload of a message and fill it with the current data.
+ *
+ * \param[in, out] message Message to build.
+ *
+ * \retval CAN_SENDER_RC_OK The message has been built.
+ * \retval CAN_SENDER_RC_NULL_POINTER The message has no builder.
+ * \retval CAN_SENDER_RC_INVALID_NETWORK The network of the message is not supported.
+ * \return Any other code returned by the builder.
+ */
+EAGLETRT_STATIC enum CanSenderReturnCode prv_can_sender_build_message(struct CanSenderMessage *message) {
     prv_can_sender_reset_message_payload(message);
 
     switch (message->route.network) {
@@ -590,6 +574,34 @@ enum CanSenderReturnCode can_sender_api_build_message(enum CanSenderMessageId me
             return message->route.inverters_builder(inverters_message);
         }
 
+        default:
+            return CAN_SENDER_RC_INVALID_NETWORK;
+    }
+}
+
+enum CanSenderReturnCode can_sender_api_send_message(enum CanSenderMessageId message_id) {
+    if (message_id >= CAN_SENDER_MESSAGE_COUNT) {
+        return CAN_SENDER_RC_INVALID_MESSAGE;
+    }
+
+    struct CanSenderMessage *message = &prv_can_sender_message_table[message_id];
+
+    const enum CanSenderReturnCode build_rc = prv_can_sender_build_message(message);
+
+    if (build_rc != CAN_SENDER_RC_OK) {
+        return build_rc;
+    }
+
+    switch (message->route.network) {
+        case CAN_COMMUNICATION_NETWORK_PRIMARY: {
+            return prv_can_sender_send_primary(&message->primary);
+        }
+        case CAN_COMMUNICATION_NETWORK_SECONDARY: {
+            return prv_can_sender_send_secondary(&message->secondary);
+        }
+        case CAN_COMMUNICATION_NETWORK_INVERTER: {
+            return prv_can_sender_send_inverters(&message->inverters);
+        }
         default:
             return CAN_SENDER_RC_INVALID_NETWORK;
     }

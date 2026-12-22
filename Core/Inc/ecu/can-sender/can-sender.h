@@ -9,10 +9,7 @@
 #ifndef CAN_SENDER_H
 #define CAN_SENDER_H
 
-#include "can-communication.h"
-#include "can-primary.h"
-#include "can-secondary.h"
-#include "can-inverters.h"
+#include <stdint.h>
 
 /*!
  * \brief Identifiers of the messages that the CAN sender can build.

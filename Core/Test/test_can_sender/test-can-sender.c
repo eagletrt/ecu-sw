@@ -4,7 +4,7 @@
  * \date 2026-12-19
  *
  * \brief Unit tests using FFF for testing the CAN sender module.
- * \details Covers the message builder and sender (can-sender-api) and the periodic sender
+ * \details Covers the message sender (can-sender-api) and the periodic sender
  *     (can-sender-tasks-api). Messages are private to the sender, so the tests observe them as
  *     frames: they go through the real can-communication queues to a fake send callback, which
  *     records them, and are decoded with libcan.
@@ -168,7 +168,7 @@ void tearDown(void) {
 }
 
 /* ---------------------------------------------------------------------------------- */
-/* Message builder                                                                    */
+/* Message sender                                                                     */
 /* ---------------------------------------------------------------------------------- */
 
 /*!
@@ -178,7 +178,6 @@ void tearDown(void) {
  * \param[out] message Decoded payload.
  */
 static void prv_test_send(enum CanSenderMessageId id, union CanPrimaryMessage *message) {
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_build_message(id));
     TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_send_message(id));
     prv_test_flush_tx();
 
@@ -190,20 +189,10 @@ static void prv_test_send(enum CanSenderMessageId id, union CanPrimaryMessage *m
     TEST_ASSERT_EQUAL(0, can_primary_api_deserialize_from_id(frame->id, (uint8_t *)frame->data, message));
 }
 
-void test_can_sender_build_message_unknown_id_is_rejected(void) {
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_MESSAGE, can_sender_api_build_message(CAN_SENDER_MESSAGE_COUNT));
-}
-
 void test_can_sender_send_message_unknown_id_is_rejected(void) {
     TEST_ASSERT_EQUAL(CAN_SENDER_RC_INVALID_MESSAGE, can_sender_api_send_message(CAN_SENDER_MESSAGE_COUNT));
     prv_test_flush_tx();
     TEST_ASSERT_EQUAL(0U, sent_count);
-}
-
-void test_can_sender_every_message_builds(void) {
-    for (enum CanSenderMessageId id = 0; id < CAN_SENDER_MESSAGE_COUNT; id++) {
-        TEST_ASSERT_EQUAL_MESSAGE(CAN_SENDER_RC_OK, can_sender_api_build_message(id), "message did not build");
-    }
 }
 
 void test_can_sender_every_message_is_sent_on_its_frame_id(void) {
@@ -215,7 +204,6 @@ void test_can_sender_every_message_is_sent_on_its_frame_id(void) {
 }
 
 void test_can_sender_send_message_queues_one_frame_only(void) {
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_build_message(CAN_SENDER_MESSAGE_ECU_FSM));
     TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_send_message(CAN_SENDER_MESSAGE_ECU_FSM));
     TEST_ASSERT_EQUAL(0U, sent_count); // queued, not yet handed to the driver
 
@@ -225,26 +213,11 @@ void test_can_sender_send_message_queues_one_frame_only(void) {
 }
 
 void test_can_sender_send_message_full_queue_is_an_error(void) {
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_build_message(CAN_SENDER_MESSAGE_ECU_FSM));
-
     enum CanSenderReturnCode rc = CAN_SENDER_RC_OK;
     for (uint32_t i = 0U; i < 1000U && rc == CAN_SENDER_RC_OK; i++) {
         rc = can_sender_api_send_message(CAN_SENDER_MESSAGE_ECU_FSM);
     }
     TEST_ASSERT_EQUAL(CAN_SENDER_RC_ERROR, rc);
-}
-
-void test_can_sender_send_message_sends_the_last_build(void) {
-    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_ON);
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_build_message(CAN_SENDER_MESSAGE_BMS_SET));
-    tsac_api_set_ts_state_to_require(CAN_PRIMARY_BMS_SET_STATUS_OFF); // not built yet
-
-    TEST_ASSERT_EQUAL(CAN_SENDER_RC_OK, can_sender_api_send_message(CAN_SENDER_MESSAGE_BMS_SET));
-    prv_test_flush_tx();
-
-    union CanPrimaryMessage message = { 0 };
-    TEST_ASSERT_EQUAL(0, can_primary_api_deserialize_from_id(sent_frames[0].id, sent_frames[0].data, &message));
-    TEST_ASSERT_EQUAL(CAN_PRIMARY_BMS_SET_STATUS_ON, message.bmsset.status);
 }
 
 void test_can_sender_ecu_fsm_message(void) {
@@ -462,13 +435,10 @@ void test_can_sender_tasks_silence_high_priority_keeps_low(void) {
 int main(void) {
     UNITY_BEGIN();
 
-    RUN_TEST(test_can_sender_build_message_unknown_id_is_rejected);
     RUN_TEST(test_can_sender_send_message_unknown_id_is_rejected);
-    RUN_TEST(test_can_sender_every_message_builds);
     RUN_TEST(test_can_sender_every_message_is_sent_on_its_frame_id);
     RUN_TEST(test_can_sender_send_message_queues_one_frame_only);
     RUN_TEST(test_can_sender_send_message_full_queue_is_an_error);
-    RUN_TEST(test_can_sender_send_message_sends_the_last_build);
     RUN_TEST(test_can_sender_ecu_fsm_message);
     RUN_TEST(test_can_sender_ecu_version_message);
     RUN_TEST(test_can_sender_ecu_version_info_message);

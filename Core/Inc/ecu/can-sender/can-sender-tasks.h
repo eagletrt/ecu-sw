@@ -10,7 +10,6 @@
 #define CAN_SENDER_TASKS_H
 
 #include "tasks.h"
-#include "can-sender.h"
 
 /*!
  * \brief Callback returning the current tick, expected in milliseconds.
