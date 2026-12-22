@@ -47,7 +47,6 @@ EAGLETRT_STATIC const char *prv_ecu_fsm_state_names[ECU_FSM_STATE_COUNT] = {
     STATE_NAME(FATAL),
     STATE_NAME(IDLE),
     STATE_NAME(FLASH),
-    STATE_NAME(PAUSE),
     STATE_NAME(MANUAL_WAIT_TS_PRECHARGE),
     STATE_NAME(AS_OFF),
     STATE_NAME(WAIT_DRIVER),
@@ -168,10 +167,6 @@ EAGLETRT_STATIC void prv_fsm_state_to_can_state(enum EcuFsmStateId state, struct
         case ECU_FSM_STATE_FLASH:
             ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF; // idle as by rules, no flash is mentioned
             ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_FLASH;
-            break;
-        case ECU_FSM_STATE_PAUSE:
-            ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF; // idle as by rules, no pause is mentioned
-            ecu_info->kraken_status = CAN_PRIMARY_KRAKEN_STATUS_PAUSE;
             break;
         case ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE:
             ecu_info->as_status = CAN_PRIMARY_AS_STATUS_AS_OFF;
@@ -366,17 +361,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_start_inverters_disable(void *context) {
 }
 
 /*!
- * \brief Latch TS ON button transition function
- *
- * \param[in, out] context The context
- */
-EAGLETRT_STATIC void prv_ecu_fsm_latch_ts_on_button(void *context) {
-    EAGLETRT_API_UNUSED(context);
-
-    vehicle_api_ts_on_button_latch();
-}
-
-/*!
  * \brief Enter flash transition function
  *
  * \param[in, out] context The context
@@ -394,8 +378,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_enter_flash(void *context) {
  */
 EAGLETRT_STATIC void prv_ecu_fsm_exit_flash(void *context) {
     EAGLETRT_API_UNUSED(context);
-
-    vehicle_api_ts_on_button_latch();
 
     flashing_api_set_flashing(false);
 }
@@ -493,15 +475,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_flash(void *context) {
     if (flashing_api_is_timed_out()) {
         prv_ecu_fsm_transition_to(ECU_FSM_STATE_IDLE);
     }
-}
-
-/*!
- * \brief Pause state routine
- *
- * \param[in, out] context The context
- */
-EAGLETRT_STATIC void prv_ecu_fsm_state_pause(void *context) {
-    EAGLETRT_API_UNUSED(context);
 }
 
 /*!
@@ -897,7 +870,7 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_as_emergency_wait_ts_discharge(void *cont
  * \brief List of the possible transitions from init
  */
 EAGLETRT_STATIC const struct Transition init_transitions[] = {
-    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_latch_ts_on_button },
+    { .to = ECU_FSM_STATE_IDLE, .function = NULL },
     { .to = ECU_FSM_STATE_FATAL, .function = NULL },
 };
 
@@ -915,7 +888,6 @@ EAGLETRT_STATIC const struct Transition idle_transitions[] = {
     { .to = ECU_FSM_STATE_FATAL, .function = NULL },
     { .to = ECU_FSM_STATE_IDLE, .function = NULL },
     { .to = ECU_FSM_STATE_FLASH, .function = prv_ecu_fsm_enter_flash },
-    { .to = ECU_FSM_STATE_PAUSE, .function = NULL },
     { .to = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE, .function = prv_ecu_fsm_start_ts_precharge },
     { .to = ECU_FSM_STATE_AS_OFF, .function = NULL },
 };
@@ -926,14 +898,6 @@ EAGLETRT_STATIC const struct Transition idle_transitions[] = {
 EAGLETRT_STATIC const struct Transition flash_transitions[] = {
     { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_exit_flash },
     { .to = ECU_FSM_STATE_FLASH, .function = NULL },
-};
-
-/*!
- * \brief List of the possible transitions from pause
- */
-EAGLETRT_STATIC const struct Transition pause_transitions[] = {
-    { .to = ECU_FSM_STATE_IDLE, .function = prv_ecu_fsm_latch_ts_on_button },
-    { .to = ECU_FSM_STATE_PAUSE, .function = NULL },
 };
 
 /*!
@@ -1140,16 +1104,9 @@ EAGLETRT_STATIC const struct State states[] = {
     [ECU_FSM_STATE_FLASH] = {
         .id = ECU_FSM_STATE_FLASH,
         .function = prv_ecu_fsm_state_flash,
-        .next_default = ECU_FSM_STATE_IDLE,
+        .next_default = ECU_FSM_STATE_FLASH,
         .transitions = flash_transitions,
         .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(flash_transitions),
-    },
-    [ECU_FSM_STATE_PAUSE] = {
-        .id = ECU_FSM_STATE_PAUSE,
-        .function = prv_ecu_fsm_state_pause,
-        .next_default = ECU_FSM_STATE_IDLE,
-        .transitions = pause_transitions,
-        .num_transitions = EAGLETRT_FSM_TRANSITION_LEN(pause_transitions),
     },
     [ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE] = {
         .id = ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE,

@@ -22,7 +22,6 @@ enum EcuFsmStateId : uint8_t {
     ECU_FSM_STATE_FATAL,                          /*!< Fatal state */
     ECU_FSM_STATE_IDLE,                           /*!< Idle state */
     ECU_FSM_STATE_FLASH,                          /*!< Flash state */
-    ECU_FSM_STATE_PAUSE,                          /*!< Pause state */
     ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE,       /*!< Manual, wait TS precharge state */
     ECU_FSM_STATE_AS_OFF,                         /*!< AS OFF state */
     ECU_FSM_STATE_WAIT_DRIVER,                    /*!< Wait driver state */
