@@ -12,6 +12,7 @@
 
 #include "inverters-api.h"
 #include "ephorus-api.h"
+#include "ecu-watchdogs-api.h"
 #include "can-inverters-api.h"
 #include "eagletrt-api.h"
 
@@ -47,13 +48,24 @@ static void set_dc_link_voltage(float voltage) {
 
 // Controllable clock for the inverters RX-timeout tests.
 static uint32_t test_tick = 0;
-static uint32_t mock_inverters_get_tick(void) {
+static uint32_t mock_watchdogs_get_tick(void) {
     return test_tick;
+}
+
+/*!
+ * \brief Move the clock to the given tick and update the watchdogs.
+ *
+ * \param tick The new tick.
+ */
+static void advance_to(uint32_t tick) {
+    test_tick = tick;
+    TEST_ASSERT_EQUAL(ECU_WATCHDOGS_RC_OK, ecu_watchdogs_api_routine());
 }
 
 void setUp(void) {
     test_tick = 0;
-    inverters_api_init(mock_inverters_get_tick);
+    TEST_ASSERT_EQUAL(ECU_WATCHDOGS_RC_OK, ecu_watchdogs_api_init(mock_watchdogs_get_tick));
+    TEST_ASSERT_EQUAL(INVERTERS_RC_OK, inverters_api_init());
     inverters_api_attach(EPHORUS_WHEEL_FRONT_LEFT);
     inverters_api_attach(EPHORUS_WHEEL_FRONT_RIGHT);
     inverters_api_attach(EPHORUS_WHEEL_REAR_LEFT);
@@ -362,28 +374,49 @@ void test_on_receive_null_frame_is_rejected(void) {
     TEST_ASSERT_EQUAL(CAN_COMMUNICATION_RC_NULL_POINTER, inverters_api_on_receive(NULL));
 }
 
+void test_is_timeout_false_after_init(void) {
+    advance_to(INVERTERS_RX_TIMEOUT_MS - 1);
+    TEST_ASSERT_FALSE_MESSAGE(inverters_api_is_timeout(), "Link must not time out before the first window elapses");
+}
+
 void test_is_timeout_true_before_any_frame(void) {
-    // setUp leaves last_rx_tick at 0; once the clock passes the window it must time out.
-    test_tick = INVERTERS_RX_TIMEOUT_MS + 1;
-    TEST_ASSERT_TRUE_MESSAGE(inverters_api_is_timeout(), "Link must read timed out before any frame is received");
+    advance_to(INVERTERS_RX_TIMEOUT_MS);
+    TEST_ASSERT_TRUE_MESSAGE(inverters_api_is_timeout(), "Link must read timed out if no frame is ever received");
 }
 
 void test_is_timeout_false_within_window_after_frame(void) {
     struct CanCommunicationFrame frame = { 0 };
-    test_tick = 1000;
-    inverters_api_on_receive(&frame); // refreshes last_rx_tick to 1000
+    advance_to(50);
+    inverters_api_on_receive(&frame); // moves the deadline to 50 + timeout
 
-    test_tick = 1000 + INVERTERS_RX_TIMEOUT_MS; // exactly at the boundary (not past it)
+    advance_to(50 + INVERTERS_RX_TIMEOUT_MS - 1); // last tick before the deadline
     TEST_ASSERT_FALSE_MESSAGE(inverters_api_is_timeout(), "Link must be considered alive within the timeout window");
 }
 
 void test_is_timeout_true_after_window(void) {
     struct CanCommunicationFrame frame = { 0 };
-    test_tick = 1000;
+    advance_to(50);
     inverters_api_on_receive(&frame);
 
-    test_tick = 1000 + INVERTERS_RX_TIMEOUT_MS + 1; // one tick past the window
+    advance_to(50 + INVERTERS_RX_TIMEOUT_MS);
     TEST_ASSERT_TRUE_MESSAGE(inverters_api_is_timeout(), "Link must time out once the window elapses");
+}
+
+void test_is_timeout_not_fed_by_null_frame(void) {
+    advance_to(50);
+    inverters_api_on_receive(NULL);
+
+    advance_to(INVERTERS_RX_TIMEOUT_MS);
+    TEST_ASSERT_TRUE_MESSAGE(inverters_api_is_timeout(), "A NULL frame must not refresh the link");
+}
+
+void test_is_timeout_recovers_on_frame(void) {
+    struct CanCommunicationFrame frame = { 0 };
+    advance_to(INVERTERS_RX_TIMEOUT_MS);
+    TEST_ASSERT_TRUE(inverters_api_is_timeout());
+
+    inverters_api_on_receive(&frame);
+    TEST_ASSERT_FALSE_MESSAGE(inverters_api_is_timeout(), "A frame must bring a timed out link back");
 }
 
 int main(void) {
@@ -424,9 +457,12 @@ int main(void) {
     RUN_TEST(test_on_receive_null_frame_is_rejected);
 
     // Inverter link RX timeout
+    RUN_TEST(test_is_timeout_false_after_init);
     RUN_TEST(test_is_timeout_true_before_any_frame);
     RUN_TEST(test_is_timeout_false_within_window_after_frame);
     RUN_TEST(test_is_timeout_true_after_window);
+    RUN_TEST(test_is_timeout_not_fed_by_null_frame);
+    RUN_TEST(test_is_timeout_recovers_on_frame);
 
     return UNITY_END();
 }

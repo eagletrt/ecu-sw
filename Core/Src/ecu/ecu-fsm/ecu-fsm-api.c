@@ -146,22 +146,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_start_watchdog(enum EcuFsmWatchdogId watchdog_i
 /*! @{ */
 
 /*!
- * \brief Step the inverters module and log any error it reports
- */
-EAGLETRT_STATIC void prv_ecu_fsm_step_inverters(void) {
-    switch (inverters_api_step()) {
-        case INVERTERS_RC_OK:
-            break;
-        case INVERTERS_RC_TX_ERROR:
-            logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter TX error");
-            break;
-        default:
-            logger_api_log(LOGGER_LEVEL_ERROR, "FSM: Inverter error");
-            break;
-    }
-}
-
-/*!
  * \brief Convert an FSM state to the AS and Kraken statuses sent over CAN
  *
  * \param[in] state The FSM state
@@ -474,8 +458,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_idle(void *context) {
         return;
     }
 
-    prv_ecu_fsm_step_inverters();
-
     // this logic does:
     // 1. If the TS ON button has been pressed for more than 2 seconds:
     //    - If the TSAC status times out, log an error, open the shutdown relay and latch the button, staying in IDLE.
@@ -531,8 +513,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_precharge(void *context) {
     EAGLETRT_API_UNUSED(context);
 
     EAGLETRT_STATIC bool precharge_started = false;
-
-    prv_ecu_fsm_step_inverters();
 
     enum CanPrimaryTsacMainboardStatus tsac_status = tsac_api_get_tsac_status();
 
@@ -598,8 +578,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_as_off(void *context) {
 EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *context) {
     EAGLETRT_API_UNUSED(context);
 
-    prv_ecu_fsm_step_inverters();
-
     // This logic does:
     // 1. If the TSAC status times out, log an error and transition to the TS DISCHARGE state.
     // 2. If the TSAC status is not TSON, log an error and transition to the TS DISCHARGE state.
@@ -629,8 +607,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_wait_driver(void *context) {
 EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_ts_discharge(void *context) {
     EAGLETRT_API_UNUSED(context);
 
-    prv_ecu_fsm_step_inverters();
-
     // The logic here is:
     // 1. If the TSAC voltage is lower than 60 V and the status isn't timed out, log a success and transition to the IDLE state.
     // 2. If the TSAC status times out, log an error, open the shutdown relay and transition to the IDLE state.
@@ -657,8 +633,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *context) {
     inverters_api_arm(EPHORUS_WHEEL_FRONT_RIGHT);
     inverters_api_arm(EPHORUS_WHEEL_REAR_LEFT);
     inverters_api_arm(EPHORUS_WHEEL_REAR_RIGHT);
-
-    prv_ecu_fsm_step_inverters();
 
     // Decision order (first match wins):
     //   1. If the TSAC status times out, abort and disarm.
@@ -726,8 +700,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_enable(void *context) {
 EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *context) {
     EAGLETRT_API_UNUSED(context);
 
-    prv_ecu_fsm_step_inverters();
-
     // Logic is:
     // 1. If the TS ON button is pressed, abort and disarm.
     // 2. If the inverter link has timed out, abort and disarm, and open the shutdown relay to discharge the TS.
@@ -777,8 +749,6 @@ EAGLETRT_STATIC void prv_ecu_fsm_state_driving(void *context) {
  */
 EAGLETRT_STATIC void prv_ecu_fsm_state_manual_wait_inv_disable(void *context) {
     EAGLETRT_API_UNUSED(context);
-
-    prv_ecu_fsm_step_inverters();
 
     // The logic here is:
     // 1. If any inverter is not in drive, log a success and move to the TS DISCHARGE state.

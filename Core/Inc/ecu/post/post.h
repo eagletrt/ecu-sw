@@ -58,9 +58,6 @@ struct PostConfig {
     /* --- Shutdown config --- */
     struct ShutdownConfig shutdown_config; /*!< Configuration of the shutdown module */
 
-    /* --- Inverters callbacks --- */
-    inverters_get_tick_callback inverters_get_tick; /*!< Callback to retrieve the current tick count for the inverters RX timeout. */
-
     /* --- Vehicle callbacks --- */
     vehicle_ptt_control_callback vehicle_ptt_control; /*!< Callback to drive the PTT output pin. */
 

@@ -20,6 +20,7 @@
 #include <stdint.h>
 
 #include "ephorus.h"
+#include "watchdogs.h"
 
 #define INVERTERS_HV_MAX_POWER_W (80000.0F) /*!< Maximum battery (electrical) power allowed by Formula Student rules (80kW), measured at the accumulator. */
 
@@ -68,9 +69,6 @@
 /*! \brief The single CAN network every inverter lives on. */
 #define INVERTERS_NETWORK CAN_COMMUNICATION_NETWORK_INVERTER
 
-/*! \brief Callback type for retrieving the current system tick [ms] (e.g. HAL_GetTick). */
-typedef uint32_t (*inverters_get_tick_callback)(void);
-
 /*!
  * \brief Return codes for the inverters module APIs.
  */
@@ -79,20 +77,19 @@ enum InvertersReturnCode {
     INVERTERS_RC_NULL_POINTER,  /*!< A null pointer was passed to a function. */
     INVERTERS_RC_INVALID_WHEEL, /*!< Wheel index out of range. */
     INVERTERS_RC_TX_ERROR,      /*!< Queueing a setpoint frame for transmission failed. */
+    INVERTERS_RC_ERROR,         /*!< Generic error */
 };
 
 /*!
  * \brief File-static state of the inverters module: the driver, the pending
- *     torque requests, the battery SoC used by the limits and the TX timing.
+ *     torque requests, the battery SoC used by the limits and the RX timeout.
  */
 struct InvertersHandler {
     struct EphorusHandler driver;                   /*!< Concrete inverter driver (held by value, typed). */
     float requested_torque_nm[EPHORUS_WHEEL_COUNT]; /*!< Latest raw torque request per wheel [Nm], before cut-off. */
     float cutoff_torque_nm[EPHORUS_WHEEL_COUNT];    /*!< Latest torque, after cut-off. */
     float hv_bms_soc;                               /*!< Latest State of Charge of the battery pack [0.0, 1.0]. */
-    uint32_t last_tx_tick;                          /*!< Tick of the last setpoint broadcast. */
-    uint32_t last_rx_tick;                          /*!< Tick of the last received inverter frame (for the RX timeout). */
-    inverters_get_tick_callback get_tick;           /*!< Callback to read the current system tick, used for the RX timeout. */
+    struct Watchdog rx_watchdog;                    /*!< RX timeout watchdog */
 };
 
 #endif // INVERTERS_H

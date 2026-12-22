@@ -12,6 +12,8 @@
 #include "can-communication-api.h"
 #include "shutdown-api.h"
 #include "buzzer-api.h"
+#include "inverters-api.h"
+#include "logger-api.h"
 
 static_assert(ECU_TASKS_COUNT <= TASKS_MAX_COUNT, "The task count exceeds the maximum amount of tasks allowed. Increase TASKS_MAX_COUNT or remove some task.");
 
@@ -27,6 +29,43 @@ EAGLETRT_STATIC void prv_ecu_tasks_fsm_run(uint8_t task_id) {
     EAGLETRT_API_UNUSED(task_id);
 
     EAGLETRT_API_UNUSED(ecu_fsm_api_run(NULL));
+}
+
+/*!
+ * \brief Task function that sends the inverters setpoints and logs any error.
+ *
+ * \details Setpoints are only sent in the listed FSM states. Add any new state that needs the inverters.
+ *
+ * \param[in] task_id Unused.
+ */
+EAGLETRT_STATIC void prv_ecu_tasks_inverters_run(uint8_t task_id) {
+    EAGLETRT_API_UNUSED(task_id);
+
+    // Very ugly, but I don't care.
+    // Run only in certain states.
+    switch (ecu_fsm_api_get_state()) {
+        case ECU_FSM_STATE_IDLE:
+        case ECU_FSM_STATE_MANUAL_WAIT_TS_PRECHARGE:
+        case ECU_FSM_STATE_WAIT_DRIVER:
+        case ECU_FSM_STATE_MANUAL_WAIT_TS_DISCHARGE:
+        case ECU_FSM_STATE_MANUAL_WAIT_INV_ENABLE:
+        case ECU_FSM_STATE_DRIVING:
+        case ECU_FSM_STATE_MANUAL_WAIT_INV_DISABLE:
+            break;
+        default:
+            return;
+    }
+
+    switch (inverters_api_routine()) {
+        case INVERTERS_RC_OK:
+            break;
+        case INVERTERS_RC_TX_ERROR:
+            logger_api_log(LOGGER_LEVEL_ERROR, "Inverter TX error");
+            break;
+        default:
+            logger_api_log(LOGGER_LEVEL_ERROR, "Inverter error");
+            break;
+    }
 }
 
 /*!
@@ -100,6 +139,7 @@ EAGLETRT_STATIC void prv_ecu_tasks_buzzer_poll(uint8_t task_id) {
 /*! \brief Settings of each ECU task, indexed by EcuTasksId. */
 EAGLETRT_STATIC TaskList tasks = {
     TASK(ECU_TASKS_FSM_RUN, ecu_tasks_fsm_period_ms, prv_ecu_tasks_fsm_run),
+    TASK(ECU_TASKS_INVERTERS_RUN, ecu_tasks_inverters_period_ms, prv_ecu_tasks_inverters_run),
     TASK(ECU_TASKS_CAN_TX, ecu_tasks_can_tx_period_ms, prv_ecu_tasks_can_tx),
     TASK(ECU_TASKS_CAN_RX, ecu_tasks_can_rx_period_ms, prv_ecu_tasks_can_rx),
     TASK(ECU_TASKS_ADC_RUN, ecu_tasks_adc_period_ms, prv_ecu_tasks_adc_run),

@@ -15,17 +15,17 @@
 #include "can-communication.h"
 
 /*!
- * \brief Initialize the module: reset the driver and store the tick source.
+ * \brief Initialize the module: reset the driver and start the RX timeout watchdog.
  *
  * \details Clears the pending torque requests and battery SoC. Every wheel starts
  *     disarmed, so nothing is commanded until it is armed and set to run.
  *
- * \param get_tick Callback returning the current system tick [ms]. Must not be NULL.
+ * \pre The ECU watchdogs module has been initialized.
  *
  * \retval INVERTERS_RC_OK If the module is fully initialized and ready.
- * \retval INVERTERS_RC_NULL_POINTER If \p get_tick is NULL.
+ * \retval INVERTERS_RC_ERROR If the RX timeout watchdog cannot be initialized or started.
  */
-enum InvertersReturnCode inverters_api_init(inverters_get_tick_callback get_tick);
+enum InvertersReturnCode inverters_api_init(void);
 
 /*!
  * \brief Attach (activate) a wheel so it transmits and decodes.
@@ -55,7 +55,7 @@ void inverters_api_disarm(enum EphorusWheel wheel);
  * \brief Set a wheel's signed torque request [Nm] (positive drives, negative brakes).
  *
  * \details The request is stored raw; the cut-off safety layer is applied across
- *     all four wheels at \ref inverters_api_step time before serialization.
+ *     all four wheels at \ref inverters_api_routine time before serialization.
  *
  * \param wheel Wheel to command.
  * \param nm Signed torque request [Nm].
@@ -82,18 +82,18 @@ void inverters_api_set_soc(float hv_bms_soc);
 /*!
  * \brief Apply the cut-off safety layer and queue setpoint frames for every wheel.
  *
- * \details No-op until EPHORUS_TX_PERIOD_MS has elapsed, so it is safe (and
- *     intended) to call on every main-loop iteration. When due, it applies the
- *     internal "cut-off" safety layer to the four pending torque requests - the
+ * \details Sends on every call, so it must be called once per EPHORUS_TX_PERIOD_MS
+ *     (the ECU inverters task enforces that cadence). It applies the internal
+ *     "cut-off" safety layer to the four pending torque requests - the
  *     80 kW power limit, battery-current and regen constraints, per-motor torque
  *     limits and voltage-sag protection - then serializes and pushes a setpoints
  *     frame per attached wheel into the can-communication TX queue. Call
  *     can_communication_api_process_tx afterwards to flush them.
  *
- * \retval INVERTERS_RC_OK frames queued or not yet due.
- * \retval INVERTERS_RC_TX_ERROR a TX queue rejected a frame.
+ * \retval INVERTERS_RC_OK frames queued.
+ * \retval INVERTERS_RC_TX_ERROR a frame could not be serialized or queued.
  */
-enum InvertersReturnCode inverters_api_step(void);
+enum InvertersReturnCode inverters_api_routine(void);
 
 /*!
  * \brief Borrow a wheel's telemetry (NULL if \p wheel out of range).
@@ -136,9 +136,10 @@ enum CanCommunicationReturnCode inverters_api_on_receive(const struct CanCommuni
 /*!
  * \brief Reports whether the inverter link has gone silent.
  *
- * \details True when no inverter frame has been received for longer than
- *     \ref INVERTERS_RX_TIMEOUT_MS, or when no tick source was provided. Mirrors the
- *     TSAC and pedals timeout checks so the FSM can fault out on a lost link.
+ * \details True when no inverter frame has been received for
+ *     \ref INVERTERS_RX_TIMEOUT_MS, until the next frame arrives. Updated by
+ *     ecu_watchdogs_api_routine. Mirrors the TSAC and pedals timeout checks so the
+ *     FSM can fault out on a lost link.
  *
  * \retval true the inverter telemetry is stale (link lost).
  * \retval false a fresh inverter frame was received within the timeout window.

@@ -27,7 +27,6 @@ FAKE_VALUE_FUNC(uint32_t, mock_ecu_watchdogs_get_tick);
 FAKE_VALUE_FUNC(enum RaspberryReturnCode, mock_raspberry_pin_control, enum RaspberryControlPinState);
 FAKE_VALUE_FUNC(enum ShutdownReturnCode, mock_shutdown_control_relay, enum ShutdownRelayState);
 FAKE_VALUE_FUNC(enum ShutdownReturnCode, mock_shutdown_run_conversion);
-FAKE_VALUE_FUNC(uint32_t, mock_inverters_get_tick);
 FAKE_VALUE_FUNC(enum VehicleReturnCode, mock_vehicle_ptt_control, bool);
 FAKE_VALUE_FUNC(enum LightsReturnCode, mock_lights_set_state, enum LightsName, bool);
 FAKE_VOID_FUNC(mock_flashing_system_reset);
@@ -71,7 +70,6 @@ EAGLETRT_STATIC void build_default_valid_config(struct PostConfig *cfg) {
     cfg->raspberry_initial_state = RASPBERRY_CONTROL_PIN_STATE_ON;
     cfg->shutdown_config.control_relay = mock_shutdown_control_relay;
     cfg->shutdown_config.run_conversion = mock_shutdown_run_conversion;
-    cfg->inverters_get_tick = mock_inverters_get_tick;
     cfg->vehicle_ptt_control = mock_vehicle_ptt_control;
     cfg->lights_set_state = mock_lights_set_state;
     cfg->flashing_system_reset = mock_flashing_system_reset;

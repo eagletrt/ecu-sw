@@ -10,9 +10,12 @@
 #define ECU_TASKS_H
 
 #include "tasks.h"
+#include "ephorus.h"
 
 /*! \brief Period of the FSM task in milliseconds. */
 constexpr uint16_t ecu_tasks_fsm_period_ms = 1U;
+/*! \brief Period of the inverters task in milliseconds. */
+constexpr uint16_t ecu_tasks_inverters_period_ms = EPHORUS_TX_PERIOD_MS;
 /*! \brief Period of the CAN transmission task in milliseconds. */
 constexpr uint16_t ecu_tasks_can_tx_period_ms = 1U;
 /*! \brief Period of the CAN reception task in milliseconds. */
@@ -33,12 +36,13 @@ typedef uint32_t (*ecu_tasks_get_tick_callback)(void);
  * \brief Identifiers of the periodic ECU tasks.
  */
 enum EcuTasksId : uint8_t {
-    ECU_TASKS_FSM_RUN,     /*!< Run the FSM */
-    ECU_TASKS_CAN_TX,      /*!< Send the queued frames on all the networks */
-    ECU_TASKS_CAN_RX,      /*!< Process the received frames on all the networks */
-    ECU_TASKS_ADC_RUN,     /*!< Run the shutdown ADC conversion */
-    ECU_TASKS_BUZZER_POLL, /*!< Poll the buzzers */
-    ECU_TASKS_COUNT,       /*!< Number of tasks, not a valid task */
+    ECU_TASKS_FSM_RUN,       /*!< Run the FSM */
+    ECU_TASKS_INVERTERS_RUN, /*!< Send the inverters setpoints */
+    ECU_TASKS_CAN_TX,        /*!< Send the queued frames on all the networks */
+    ECU_TASKS_CAN_RX,        /*!< Process the received frames on all the networks */
+    ECU_TASKS_ADC_RUN,       /*!< Run the shutdown ADC conversion */
+    ECU_TASKS_BUZZER_POLL,   /*!< Poll the buzzers */
+    ECU_TASKS_COUNT,         /*!< Number of tasks, not a valid task */
 };
 
 /*!
