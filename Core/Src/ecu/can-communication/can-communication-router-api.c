@@ -110,9 +110,14 @@ enum CanCommunicationReturnCode can_communication_router_api_receive_primary(str
         case CAN_PRIMARY_MESSAGE_FRAME_ID_ECUFLASHINGRX: {
             const enum EcuFsmStateId state = ecu_fsm_api_get_state();
 
-            if (state == ECU_FSM_STATE_IDLE ||
-                state == ECU_FSM_STATE_FLASH) {
-                flashing_api_perform_reset();
+            switch (state) {
+                case ECU_FSM_STATE_FATAL:
+                case ECU_FSM_STATE_IDLE:
+                case ECU_FSM_STATE_FLASH:
+                    flashing_api_perform_reset();
+                    break;
+                default:
+                    break;
             }
 
             break;
