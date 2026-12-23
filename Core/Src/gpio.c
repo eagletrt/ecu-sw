@@ -167,8 +167,8 @@ enum RaspberryReturnCode gpio_raspberry_set_pin(enum RaspberryControlPinState pi
     return RASPBERRY_RC_OK;
 }
 
-enum ShutdownReturnCode gpio_shutdown_control_relay(bool state) {
-    HAL_GPIO_WritePin(SD_CLOSE_GPIO_Port, SD_CLOSE_Pin, state);
+enum ShutdownReturnCode gpio_shutdown_control_relay(enum ShutdownRelayState state) {
+    HAL_GPIO_WritePin(SD_CLOSE_GPIO_Port, SD_CLOSE_Pin, (state == SHUTDOWN_RELAY_STATE_OPEN) ? GPIO_PIN_RESET : GPIO_PIN_SET);
 
     return SHUTDOWN_RC_OK;
 }

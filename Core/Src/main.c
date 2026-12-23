@@ -28,16 +28,23 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+
+#include <stdint.h>
+
 #include "arena-allocator-api.h"
-#include "fsm.h"
+#include "ecu-fsm-api.h"
 #include "eagletrt-api.h"
 #include "can-communication-router-api.h"
+#include "can-sender-api.h"
+#include "can-sender-tasks-api.h"
 #include "shutdown-api.h"
 #include "buzzer-api.h"
 #include "logger-api.h"
 #include "post.h"
 #include "watchdogs-api.h"
-#include <stdint.h>
+#include "ecu-tasks-api.h"
+#include "ecu-watchdogs-api.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -64,7 +71,6 @@
 /* USER CODE BEGIN PV */
 EAGLETRT_STATIC struct ArenaAllocatorHandler arena_allocator_handler;
 EAGLETRT_STATIC struct PalHandler logger_pal_handler;
-EAGLETRT_STATIC struct WatchdogHandler watchdog_handler;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -152,8 +158,6 @@ int main(void) {
     EAGLETRT_API_UNUSED(logger_api_init(&logger_pal_handler, LOGGER_ENABLED));
     // end of LOGGER configuration ------------------------------------------------------
 
-    watchdogs_api_init_pool(&watchdog_handler, HAL_GetTick);
-
     // Initialize POST configuration ----------------------------------------------------
     logger_api_log(LOGGER_LEVEL_DEBUG, "Initialize POST");
 
@@ -183,21 +187,28 @@ int main(void) {
                 .on_receive = can_communication_router_api_receive_inverter,
                 .cs_enter = __disable_irq,
                 .cs_exit = __enable_irq,
-            } },
+            },
+        },
+        .can_sender_tasks_config = {
+            .get_tick = HAL_GetTick,
+        },
+        .ecu_tasks_config = {
+            .get_tick = HAL_GetTick,
+        },
+        .ecu_watchdogs_get_tick = HAL_GetTick,
 
         // Direct assignment of single members during initialization
         .as_air_release = can_air_release_from_line,
         .raspberry_pin_control = gpio_raspberry_set_pin,
         .raspberry_initial_state = RASPBERRY_CONTROL_PIN_STATE_ON,
-        .shutdown_control_relay = gpio_shutdown_control_relay,
-        .pedals_get_tick = HAL_GetTick,
-        .tsac_get_tick = HAL_GetTick,
-        .inverters_get_tick = HAL_GetTick,
+        .shutdown_config = {
+            .control_relay = gpio_shutdown_control_relay,
+            .run_conversion = adc_shutdown_run_conversion,
+        },
         .vehicle_ptt_control = gpio_set_ptt,
         .lights_set_state = gpio_set_light_state,
         .controls_send = spi_send_raspberry,
         .controls_send_receive = spi_send_receive_raspberry,
-        .watchdog_handler = &watchdog_handler,
         .flashing_system_reset = NVIC_SystemReset,
     };
 
@@ -214,9 +225,10 @@ int main(void) {
     HAL_CAN_Start(&hcan2);
     HAL_CAN_Start(&hcan3);
 
+    ecu_fsm_api_init();
+
     // single call run_state to verify POST
-    fsm_init();
-    fsm_run(&post_configuration);
+    ecu_fsm_api_run(&post_configuration);
 
     // enable can interrupts
     HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
@@ -226,35 +238,20 @@ int main(void) {
     HAL_CAN_ActivateNotification(&hcan3, CAN_IT_RX_FIFO0_MSG_PENDING);
     HAL_CAN_ActivateNotification(&hcan3, CAN_IT_RX_FIFO1_MSG_PENDING);
 
-    shutdown_api_control_relay(true);
-
-    struct FsmData fsm_data;
+    shutdown_api_control_relay(SHUTDOWN_RELAY_STATE_CLOSED);
 
     /* USER CODE END 2 */
 
     /* Infinite loop */
     /* USER CODE BEGIN WHILE */
-    uint32_t t = HAL_GetTick();
     while (1) {
-        if (HAL_GetTick() - t >= 100) {
-            start_adc_conversion();
-            t = HAL_GetTick();
-        }
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
 
-        fsm_data.tick = HAL_GetTick();
-
-        watchdogs_api_routine(&watchdog_handler);
-
-        //run the fsm
-        fsm_run(&fsm_data);
-
-        // Service the asynchronous buzzers once per loop, regardless of FSM state.
-        // Sounds are triggered elsewhere with buzzer_api_request()
-        buzzer_api_poll(BUZZER_TYPE_R2D);
-        buzzer_api_poll(BUZZER_TYPE_ASSI);
+        EAGLETRT_API_UNUSED(ecu_tasks_api_routine());
+        EAGLETRT_API_UNUSED(ecu_watchdogs_api_routine());
+        EAGLETRT_API_UNUSED(can_sender_tasks_api_routine());
     }
     /* USER CODE END 3 */
 }

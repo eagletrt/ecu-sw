@@ -1,4 +1,5 @@
 #include "shutdown-api.h"
+#include "eagletrt.h"
 #include <unity.h>
 #include "fff.h"
 
@@ -6,24 +7,32 @@ DEFINE_FFF_GLOBALS;
 
 extern struct ShutdownHandler shutdown_handler;
 
-FAKE_VALUE_FUNC(enum ShutdownReturnCode, shutdown_control_relay, bool);
+FAKE_VALUE_FUNC(enum ShutdownReturnCode, shutdown_control_relay, enum ShutdownRelayState);
+FAKE_VALUE_FUNC(enum ShutdownReturnCode, shutdown_run_conversion);
+
+EAGLETRT_STATIC struct ShutdownConfig config = {
+    .control_relay = shutdown_control_relay,
+    .run_conversion = shutdown_run_conversion,
+};
 
 void setUp(void) {
     RESET_FAKE(shutdown_control_relay);
     FFF_RESET_HISTORY();
-    shutdown_api_init(shutdown_control_relay);
+
+    shutdown_api_init(&config);
 }
 
 void test_shutdown_api_init(void) {
     memset(&shutdown_handler, 0, sizeof(shutdown_handler));
-    enum ShutdownReturnCode rc = shutdown_api_init(shutdown_control_relay);
+    enum ShutdownReturnCode rc = shutdown_api_init(&config);
     TEST_ASSERT_EQUAL_MESSAGE(SHUTDOWN_RC_OK, rc, "shutdown_api_init should return SHUTDOWN_RC_OK");
-    TEST_ASSERT_EQUAL_PTR_MESSAGE(shutdown_control_relay, shutdown_handler.control_relay, "control_relay callback should be set correctly");
+    TEST_ASSERT_EQUAL_PTR_MESSAGE(shutdown_control_relay, shutdown_handler.config->control_relay, "control_relay callback should be set correctly");
+    TEST_ASSERT_EQUAL_PTR_MESSAGE(shutdown_run_conversion, shutdown_handler.config->run_conversion, "run_conversion callback should be set correctly");
 }
 
 void test_shutdown_api_init_null_callback(void) {
     enum ShutdownReturnCode rc = shutdown_api_init(NULL);
-    TEST_ASSERT_EQUAL_MESSAGE(SHUTDOWN_RC_ERROR, rc, "shutdown_api_init should return SHUTDOWN_RC_ERROR for NULL callback");
+    TEST_ASSERT_EQUAL_MESSAGE(SHUTDOWN_RC_NULL_POINTER, rc, "shutdown_api_init should return SHUTDOWN_RC_ERROR for NULL callback");
 }
 
 void test_shutdown_api_set_voltage_successful(void) {
@@ -47,9 +56,9 @@ void test_shutdown_api_control_relay_successful(void) {
 }
 
 void test_shutdown_api_control_relay_callback_not_set(void) {
-    shutdown_handler.control_relay = NULL; // Simulate callback not set
+    shutdown_handler.config->control_relay = NULL; // Simulate callback not set
     enum ShutdownReturnCode rc = shutdown_api_control_relay(true);
-    TEST_ASSERT_EQUAL_MESSAGE(SHUTDOWN_RC_ERROR, rc, "shutdown_api_control_relay should return SHUTDOWN_RC_ERROR when callback is not set");
+    TEST_ASSERT_EQUAL_MESSAGE(SHUTDOWN_RC_NULL_POINTER, rc, "shutdown_api_control_relay should return SHUTDOWN_RC_ERROR when callback is not set");
 }
 
 void test_shutdown_api_get_state_open(void) {

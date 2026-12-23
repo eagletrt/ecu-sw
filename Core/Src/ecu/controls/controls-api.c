@@ -7,10 +7,7 @@
  */
 
 #include "controls-api.h"
-#include "can-communication-api.h"
-
 #include "eagletrt-api.h"
-#include "can-primary-api.h"
 #include <string.h>
 
 EAGLETRT_STATIC struct ControlsHandler controls_handler;
@@ -78,30 +75,6 @@ enum ControlsReturnCode controls_api_set_status(enum ControlsStatus status) {
     }
 
     controls_handler.status = status;
-
-    return CONTROLS_RC_OK;
-}
-
-// TODO: move to timebase
-enum ControlsReturnCode controls_api_periodically_send_controls(uint32_t tick_ms) {
-    if (tick_ms - controls_handler.last_tick_ms_can_send >= can_primary_cycle_time_controlmaps) {
-        controls_handler.last_tick_ms_can_send = tick_ms;
-
-        union CanPrimaryMessage message = { 0 };
-        message.controlmaps = (struct CanPrimaryControlmaps){
-            .power = controls_api_get_control_level(CONTROLS_LEVEL_POWER),
-            .regen = controls_api_get_control_level(CONTROLS_LEVEL_REGEN),
-            .torque_vectoring = controls_api_get_control_level(CONTROLS_LEVEL_TORQUE_VECTORING),
-            .slip = controls_api_get_slip_control(),
-        };
-        struct CanCommunicationFrame frame;
-
-        if (can_primary_api_serialize_from_id(CAN_PRIMARY_MESSAGE_FRAME_ID_CONTROLMAPS, &message, frame.data) != -1) {
-            frame.id = CAN_PRIMARY_MESSAGE_FRAME_ID_CONTROLMAPS;
-            frame.length = can_primary_byte_size_controlmaps;
-            EAGLETRT_API_UNUSED(can_communication_api_add_to_tx(CAN_COMMUNICATION_NETWORK_PRIMARY, &frame));
-        }
-    }
 
     return CONTROLS_RC_OK;
 }

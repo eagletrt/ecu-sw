@@ -1,7 +1,10 @@
 /*!
  * \file vehicle-api.h
+ *
+ * \author Thomas Moretti [majorfrost173@gmail.com]
  * \author Dorijan Di Zepp
- * \brief Public API declarations for managing the encapsulated vehicle context.
+ *
+ * \brief Public API of the vehicle module.
  */
 
 #ifndef VEHICLE_API_H
@@ -11,32 +14,46 @@
 #include <stdbool.h>
 
 /*!
- * \brief Initializes the internal vehicle handler flags to their default states.
+ * \brief Initializes the vehicle module.
+ *
+ * \details Stores the PTT callback, sets the TS ON button to NONE, initializes its hold timer
+ *     and starts its message timeout.
  *
  * \param ptt_control A callback that drives the PTT output pin.
  *
  * \retval VEHICLE_RC_OK on success.
  * \retval VEHICLE_RC_NULL_POINTER if \p ptt_control is NULL.
+ * \retval VEHICLE_RC_ERROR if a watchdog could not be initialized or started.
  */
 enum VehicleReturnCode vehicle_api_init(vehicle_ptt_control_callback ptt_control);
 
 /*!
- * \brief Sets the internal edge-triggered Tractive System activation request flag.
+ * \brief Handle the TS ON button press from the steering wheel.
  *
- * \details Fed from the steering-wheel button status received over CAN.
+ * \details Call it for every button frame, as it also feeds the message timeout.
+ *     A press only counts while the status is NONE. A release always moves to NONE.
  *
- * \param pressed The boolean state to apply to the trigger flag.
+ * \param[in] pressed true if the button has been pressed, false if released.
  *
- * \retval VEHICLE_RC_OK on success.
+ * \retval VEHICLE_RC_OK Always.
  */
-enum VehicleReturnCode vehicle_api_set_ts_on_button_pressed(bool pressed);
+enum VehicleReturnCode vehicle_api_ts_on_button_handle_press(bool pressed);
 
 /*!
- * \brief Gets the current state of the internal Tractive System activation request flag.
+ * \brief Returns the current TS ON button status.
  *
- * \return The current boolean state of the flag.
+ * \return The current \ref VehicleTsonButtonStatus.
  */
-bool vehicle_api_get_ts_on_button_pressed(void);
+enum VehicleTsonButtonStatus vehicle_api_ts_on_button_get_status(void);
+
+/*!
+ * \brief Marks the current press as used.
+ *
+ * \details From PRESSED or TRIGGERED, moves to LOCKED and resets the hold timer: the button
+ *     then reads as LOCKED, and ignores presses, until it is released. From NONE or
+ *     LOCKED it does nothing, so it is safe to call on every FSM transition.
+ */
+void vehicle_api_ts_on_button_latch(void);
 
 /*!
  * \brief Drives the PTT output pin.

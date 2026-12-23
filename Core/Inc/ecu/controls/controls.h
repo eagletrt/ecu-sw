@@ -48,9 +48,9 @@ enum ControlsReturnCode {
  * \brief The name of the individual tunable controls
  */
 enum ControlsLevel : uint8_t {
-    CONTROLS_LEVEL_POWER,            /*!< The level of the power control set from the steering wheel (0..=10) */
-    CONTROLS_LEVEL_REGEN,            /*!< The level of the regenerative braking set from the steering wheel (0..=10) */
-    CONTROLS_LEVEL_TORQUE_VECTORING, /*!< The level of the torque vectoring set from the steering wheel (0..=10) */
+    CONTROLS_LEVEL_POWER,            /*!< The level of the power control set from the steering wheel (0 to 1, scale 0.1) */
+    CONTROLS_LEVEL_REGEN,            /*!< The level of the regenerative braking set from the steering wheel (0 to 1, scale 0.1) */
+    CONTROLS_LEVEL_TORQUE_VECTORING, /*!< The level of the torque vectoring set from the steering wheel (0 to 1, scale 0.1) */
     CONTROLS_LEVEL_COUNT,
 };
 
@@ -71,7 +71,6 @@ struct ControlsHandler {
     bool slip_toggled;                              /*!< The status of the slip control (on/off) */
     float requested_torque_nm[EPHORUS_WHEEL_COUNT]; /*!< Raw torque requested from the controls */
     enum ControlsStatus status;                     /*!< The status of the controls */
-    uint32_t last_tick_ms_can_send;                 /*!< The last tick in milliseconds when the control levels were sent */
     controls_send_callback send;                    /*!< Callback to send commands for controls */
     controls_send_receive_callback send_receive;    /*!< Callback to send and receive commands for controls */
 };

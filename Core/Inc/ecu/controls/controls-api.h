@@ -97,13 +97,4 @@ enum ControlsStatus controls_api_get_status(void);
  */
 enum ControlsReturnCode controls_api_set_status(enum ControlsStatus status);
 
-/*!
- * \brief Periodically send the controls over the CAN bus
- *
- * \param[in] tick_ms The current time tick in ms
- *
- * \return CONTROLS_RC_OK
- */
-enum ControlsReturnCode controls_api_periodically_send_controls(uint32_t tick_ms);
-
 #endif // CONTROLS_API_H

@@ -40,4 +40,4 @@ enum RaspberryReturnCode raspberry_api_change_pin_state(enum RaspberryControlPin
  */
 enum RaspberryControlPinState raspberry_api_get_pin_state(void);
 
-#endif
+#endif // RASPBERRY_API_H

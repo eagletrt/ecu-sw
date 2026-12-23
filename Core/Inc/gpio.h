@@ -83,7 +83,7 @@ enum RaspberryReturnCode gpio_raspberry_set_pin(enum RaspberryControlPinState pi
  * \retval SHUTDOWN_RC_OK if the shutdown state was successfully set.
  * \retval SHUTDOWN_RC_ERROR if an undefined or UNKNOWN state was requested.
  */
-enum ShutdownReturnCode gpio_shutdown_control_relay(bool state);
+enum ShutdownReturnCode gpio_shutdown_control_relay(enum ShutdownRelayState state);
 
 /*!
  * \brief Sets the state of a specific light.

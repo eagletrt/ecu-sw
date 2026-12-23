@@ -11,8 +11,7 @@
 
 #include <string.h>
 #include "raspberry-api.h"
-#include "eagletrt-api.h"
-#include "raspberry.h"
+#include "eagletrt.h"
 
 /*!
  * \brief Static raspberry handler
@@ -32,11 +31,14 @@ enum RaspberryReturnCode raspberry_api_init(raspberry_pin_control_callback pin_c
     }
 
     raspberry_handler.pin_control = pin_control; // set the callback
+
     return raspberry_api_change_pin_state(initial_state);
 }
 
 enum RaspberryReturnCode raspberry_api_change_pin_state(enum RaspberryControlPinState pin_state) {
+    // temporarily bypass module
     return RASPBERRY_RC_OK;
+
     if (raspberry_handler.pin_control == NULL ||
         (pin_state >= RASPBERRY_CONTROL_PIN_STATE_COUNT)) {
         // leave as it is the current pin state as the callback

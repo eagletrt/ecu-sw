@@ -81,8 +81,8 @@ bool ephorus_api_is_all_in_drive(struct EphorusHandler *handle);
  *                       speedsetpoint = 0;
  *       - request = 0 : both limits 0, speedsetpoint = 0.
  *     A wheel that is not armed (or is faulted) emits a zero request.
- *     Meant to be called once per EPHORUS_TX_PERIOD_MS (the Inverters module
- *     enforces that cadence).
+ *     Meant to be called once per EPHORUS_TX_PERIOD_MS (the ECU inverters
+ *     task enforces that cadence).
  *
  * \param[in]  handle Driver handle.
  * \param[in]  wheel  Wheel to serialize.

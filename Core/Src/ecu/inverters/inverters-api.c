@@ -11,16 +11,14 @@
  *     struct InvertersHandler and the ephorus_api_* calls below.
  */
 
-#include "inverters-api.h"
-
-#include "ephorus-api.h"
-#include "can-communication-api.h"
-#include "eagletrt-api.h"
-#include "ephorus.h"
-#include "logger-api.h"
-#include "logger.h"
 #include <stdint.h>
 #include <string.h>
+
+#include "inverters-api.h"
+#include "ephorus-api.h"
+#include "can-communication-api.h"
+#include "ecu-watchdogs-api.h"
+#include "eagletrt-api.h"
 
 /* The driver fills a fixed-size payload; it must match the transport's frame. */
 static_assert(EPHORUS_FRAME_DATA_SIZE <= CAN_COMMUNICATION_FRAME_DATA_SIZE, "inverter frame payload size mismatch");
@@ -380,14 +378,35 @@ EAGLETRT_STATIC void prv_inverters_apply_cut_off(float *torque_front_left_nm, fl
     prv_inverters_maximum_allowable_power(rpm_front_left, rpm_front_right, rpm_rear_left, rpm_rear_right, torque_front_left_nm, torque_front_right_nm, torque_rear_left_nm, torque_rear_right_nm);
 }
 
-enum InvertersReturnCode inverters_api_init(inverters_get_tick_callback get_tick) {
-    if (get_tick == NULL) {
-        return INVERTERS_RC_NULL_POINTER;
-    }
+/*!
+ * \brief RX timeout callback, does nothing.
+ *
+ * \details The watchdog requires a callback, but the timeout is polled with \ref inverters_api_is_timeout.
+ *
+ * \param[in] context Unused.
+ */
+EAGLETRT_STATIC void prv_inverters_on_timeout(void *context) {
+    EAGLETRT_API_UNUSED(context);
+}
+
+enum InvertersReturnCode inverters_api_init(void) {
     memset(&inverters_handler, 0, sizeof(inverters_handler));
+
     inverters_handler.hv_bms_soc = 1.0F;
-    inverters_handler.get_tick = get_tick;
+
     ephorus_api_init(&inverters_handler.driver);
+
+    if (ecu_watchdogs_api_init_watchdog(&inverters_handler.rx_watchdog,
+                                        INVERTERS_RX_TIMEOUT_MS,
+                                        prv_inverters_on_timeout,
+                                        NULL) != ECU_WATCHDOGS_RC_OK) {
+        return INVERTERS_RC_ERROR;
+    }
+
+    if (ecu_watchdogs_api_start(&inverters_handler.rx_watchdog) != ECU_WATCHDOGS_RC_OK) {
+        return INVERTERS_RC_ERROR;
+    }
+
     return INVERTERS_RC_OK;
 }
 
@@ -423,17 +442,7 @@ void inverters_api_set_soc(float hv_bms_soc) {
     // inverters_handler.hv_bms_soc = EAGLETRT_API_CLAMP(hv_bms_soc, 0.0F, 1.0F);
 }
 
-enum InvertersReturnCode inverters_api_step(void) {
-    if (inverters_handler.get_tick == NULL) {
-        return INVERTERS_RC_OK; // No tick source: cannot time the setpoint cadence.
-    }
-    uint32_t tick = inverters_handler.get_tick();
-
-    if ((tick - inverters_handler.last_tx_tick) < EPHORUS_TX_PERIOD_MS) {
-        return INVERTERS_RC_OK;
-    }
-    inverters_handler.last_tx_tick = tick;
-
+enum InvertersReturnCode inverters_api_routine(void) {
     // Apply the cut-off safety layer to the pending requests before serialization,
     // so the requested torque never damages the battery pack nor exceeds the rules.
     float torque_front_left_nm = inverters_handler.requested_torque_nm[EPHORUS_WHEEL_FRONT_LEFT];
@@ -442,6 +451,11 @@ enum InvertersReturnCode inverters_api_step(void) {
     float torque_rear_right_nm = inverters_handler.requested_torque_nm[EPHORUS_WHEEL_REAR_RIGHT];
 
     prv_inverters_apply_cut_off(&torque_front_left_nm, &torque_front_right_nm, &torque_rear_left_nm, &torque_rear_right_nm);
+
+    inverters_handler.cutoff_torque_nm[EPHORUS_WHEEL_FRONT_LEFT] = torque_front_left_nm;
+    inverters_handler.cutoff_torque_nm[EPHORUS_WHEEL_FRONT_RIGHT] = torque_front_right_nm;
+    inverters_handler.cutoff_torque_nm[EPHORUS_WHEEL_REAR_LEFT] = torque_rear_left_nm;
+    inverters_handler.cutoff_torque_nm[EPHORUS_WHEEL_REAR_RIGHT] = torque_rear_right_nm;
 
     ephorus_api_set_torque(&inverters_handler.driver, EPHORUS_WHEEL_FRONT_LEFT, torque_front_left_nm);
     ephorus_api_set_torque(&inverters_handler.driver, EPHORUS_WHEEL_FRONT_RIGHT, torque_front_right_nm);
@@ -484,23 +498,23 @@ const struct EphorusGeneralTelemetry *inverters_api_get_general_telemetry(void) 
     return ephorus_api_get_general_telemetry(&inverters_handler.driver);
 }
 
+float inverters_api_get_wheel_cutoff_torque(enum EphorusWheel wheel) {
+    return inverters_handler.cutoff_torque_nm[wheel];
+}
+
 enum CanCommunicationReturnCode inverters_api_on_receive(const struct CanCommunicationFrame *frame) {
     if (frame == NULL) {
         return CAN_COMMUNICATION_RC_NULL_POINTER;
     }
-    // A frame reached us on the inverter network: the link is alive, so refresh the
-    // RX-timeout timestamp. The driver ignores any id it does not recognise.
-    if (inverters_handler.get_tick != NULL) {
-        inverters_handler.last_rx_tick = inverters_handler.get_tick();
-    }
+
+    // Any frame on the inverter network means the link is alive, even with an id the driver ignores.
+    ecu_watchdogs_api_feed(&inverters_handler.rx_watchdog);
+
     ephorus_api_handle_frame(&inverters_handler.driver, frame->id, frame->data);
+
     return CAN_COMMUNICATION_RC_OK;
 }
 
 bool inverters_api_is_timeout(void) {
-    if (inverters_handler.get_tick == NULL) {
-        return true; // No tick source: treat the link as timed out (fail safe).
-    }
-    uint32_t current_tick = inverters_handler.get_tick();
-    return (current_tick - inverters_handler.last_rx_tick) > INVERTERS_RX_TIMEOUT_MS;
+    return ecu_watchdogs_api_is_timed_out(&inverters_handler.rx_watchdog);
 }
